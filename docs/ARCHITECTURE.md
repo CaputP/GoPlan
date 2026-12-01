@@ -4,9 +4,9 @@ Historia: **GP-BASE-001** · Actualización: **2026-12-01**.
 
 ## Estado comprobado
 
-El repositorio contiene un proyecto Flutter en la raíz. `lib/main.dart` implementa el contador inicial; `pubspec.yaml` declara Flutter y `cupertino_icons`, con `flutter_test` y `flutter_lints` para desarrollo. Esta base no implementa todavía los flujos de GoPlan. La lectura de estos archivos no acredita compilación, pruebas exitosas ni despliegue.
+El repositorio contiene un proyecto Flutter en la raíz. `lib/main.dart` implementa el contador inicial. `pubspec.yaml` declara Flutter y `cupertino_icons`, con `flutter_test` y `flutter_lints` para desarrollo. La evidencia de ejecución se registra en [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
-Se conserva Flutter en la raíz por indicación del usuario. GP-BASE-001 documenta la base y no mueve el proyecto, añade dependencias ni genera backend o infraestructura. La justificación queda en [ADR-0001](adr/ADR-0001-flutter-en-raiz.md), aún propuesto para revisión.
+Flutter se conserva en la raíz según el [ADR-0001](adr/ADR-0001-flutter-en-raiz.md). Esta revisión registra la arquitectura base y el diagnóstico del proyecto existente.
 
 ## Estructura prevista
 
@@ -14,22 +14,22 @@ Se conserva Flutter en la raíz por indicación del usuario. GP-BASE-001 documen
 |---|---|---|
 | `pubspec.yaml`, `lib/`, `test/` y directorios de plataforma en raíz | Aplicación Flutter y sus pruebas | Base existente |
 | `docs/` | Requisitos, decisiones, arquitectura, seguimiento y ADR | Documentación de GP-BASE-001 |
-| `backend/` | Servicio independiente NestJS/TypeScript, monolito modular | Propuesta; no generado |
-| `infrastructure/` | Docker Compose, PostgreSQL/PostGIS y configuración de operación | Propuesta; no generado |
+| `backend/` | Servicio independiente NestJS/TypeScript, monolito modular | Directorio propuesto para una historia posterior |
+| `infrastructure/` | Docker Compose, PostgreSQL/PostGIS y configuración de operación | Directorio propuesto para una historia posterior |
 
 Cada componente propuesto tendrá su configuración y ciclo de ejecución propios. El backend no será una dependencia Dart ni se declarará en `pubspec.yaml`. La app se comunicará con él mediante contratos de red explícitos; compartir repositorio no implica compartir runtime.
 
-## Stack de referencia y decisiones pendientes
+## Arquitectura base aceptada
 
-El paquete `GoPlan_Organizacion_Profesional.zip` presenta Flutter/Dart, Riverpod, go_router, Dio, Mapbox, NestJS, PostgreSQL/PostGIS, WebSockets y FCM como arquitectura base. Sin embargo, su `templates/DECISIONS.md` registra Mapbox/PostGIS y NestJS como propuestas técnicas con ADR pendiente. Se conserva esa distinción: **Flutter/Dart está vigente en el código; las incorporaciones restantes son referencia o propuesta, no implementación ni aprobación acreditada**.
+Dirección técnica estableció Flutter con Riverpod, go_router y Dio para la app, Mapbox detrás de una capa de servicio, NestJS con TypeScript como monolito modular, PostgreSQL con PostGIS, Docker Compose para desarrollo local, WebSockets para el chat del Plan y Firebase Cloud Messaging para notificaciones. El [índice de ADR](adr/README.md) registra las decisiones. La app base usa Flutter y Dart. La incorporación de los demás componentes se hará en las historias correspondientes.
 
-Antes de incorporarlas, un PR deberá registrar versiones y compatibilidad verificadas, la decisión aplicable y sus pruebas. No se fijan versiones nuevas ni se instala software en esta historia. Redis, microservicios y servicios adicionales requieren una necesidad documentada.
+Cada PR de implementación registrará versiones y compatibilidad verificadas, el ADR aplicable y sus pruebas. Versiones específicas, contratos de red, módulos, modelo de datos y configuración se detallarán al implementar. Redis, microservicios y servicios adicionales requieren una necesidad documentada.
 
 ## Límites propuestos
 
 - **App:** separar presentación, estado, dominio e infraestructura al implementar los primeros flujos; proveedor de mapas detrás de una interfaz para evitar acoplar las reglas del producto al SDK.
-- **Backend:** monolito modular con REST para operaciones y WebSockets para chat del Plan cuando ese alcance sea aprobado. Incorporar módulos de identidad, usuarios, universidades, planes, solicitudes, participación, chat, notificaciones, reportes y administración de forma incremental.
-- **Datos:** PostgreSQL/PostGIS como propuesta para persistencia y consultas espaciales. `Plan`, `JoinRequest` y `PlanMembership` son conceptos separados; su esquema y migraciones siguen pendientes.
+- **Backend:** monolito modular. WebSockets será el canal del chat del Plan y Firebase Cloud Messaging el canal de notificaciones push. Los contratos y límites de módulos se detallarán por historia.
+- **Datos:** PostgreSQL/PostGIS para persistencia y consultas espaciales. `Plan`, `JoinRequest` y `PlanMembership` son conceptos separados. Su esquema y migraciones siguen pendientes.
 - **Autorización:** resolver permisos en servidor. El código privado permite solicitar acceso, no otorga membresía. Las coordenadas privadas exactas no deben aparecer en respuestas públicas.
 - **Cupos:** el creador no ocupa los cupos que busca cubrir. El contrato definitivo debe distinguir cupos buscados, membresías aceptadas y solicitudes pendientes, y proteger las aceptaciones concurrentes.
 
@@ -41,10 +41,10 @@ Credenciales de base de datos, claves de firma y secretos de servicios pertenece
 
 ## Secuencia de PR y evidencia requerida
 
-1. Revisar ADR-0001 y resolver el estado de las propuestas del ZIP; cerrar requisitos y contratos antes de generar componentes.
+1. Acordar los requisitos y contratos de cada historia siguiendo los ADR aceptados.
 2. Preparar configuración, navegación y tema Flutter con pruebas pertinentes, conservando la raíz.
 3. Proponer e implementar backend mínimo: configuración validada, endpoint de salud y prueba de integración; documentar cómo ejecutarlo.
-4. Incorporar Compose/PostGIS tras la decisión correspondiente: arranque reproducible, comprobación de extensión, migración y prueba de conexión.
+4. Incorporar Compose y PostGIS con arranque reproducible, comprobación de extensión, migración y prueba de conexión.
 5. Entregar el flujo vertical de dos usuarios: crear Plan, solicitar, aprobar y coordinar; verificar cupos, privacidad y acceso al chat.
 
 Cada PR deberá adjuntar resultados realmente ejecutados. Las validaciones Flutter de referencia son `flutter analyze` y `flutter test`; su mera inclusión aquí no implica que hayan pasado. Los controles de backend e infraestructura se definirán junto con su implementación.
