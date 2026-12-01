@@ -46,3 +46,24 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Local environment variables and tracked examples without secret values
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Private signing material and workstation configuration
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.p8
+*.key
+**/key.properties
+/android/local.properties
+
+# Local artifacts for the proposed backend layout
+/backend/node_modules/
+/backend/dist/
+/backend/coverage/
