@@ -14,7 +14,9 @@ Las decisiones de arquitectura base establecidas por Dirección técnica se regi
 
 ## GP-API-001
 
-**Estado: Review.** Subtarea autorizada de [GP-TECH-001](BACKLOG.md), centrada en el backend mínimo establecido en el [ADR-0002](adr/ADR-0002-backend-nestjs-modular.md). Rama `feature/GP-API-001-backend-foundation`, con base en `cb9e76b`. GP-TECH-001 conserva su alcance e identificador. GP-API-001 queda pendiente de aceptación e integración.
+**Estado: Review.** Dirección técnica confirmó que `54034bb` cumple el alcance técnico. El código se integró a `main` mediante el [PR #3](https://github.com/CaputP/GoPlan/pull/3), con el commit `8b387245406228e5eaa73739f2e862061999a914`. Queda pendiente la aprobación e integración de la evidencia de cierre desde `feature/GP-API-001-backend-foundation`.
+
+GP-API-001 es una subtarea de [GP-TECH-001](BACKLOG.md) y sigue el [ADR-0002](adr/ADR-0002-backend-nestjs-modular.md). GP-TECH-001 conserva su alcance e identificador.
 
 El servicio REST se inicia de forma independiente en `backend/`, con módulos de aplicación y salud, configuración validada y `GET /health`. Los comandos de ejecución se describen en [la guía del backend](../backend/README.md).
 
@@ -32,6 +34,18 @@ Las comprobaciones de npm se hicieron en `backend/` con Node.js 24.18.0, npm 11.
 | `npm start` y `curl -i http://127.0.0.1:31821/health` | Se inició con `HOST=127.0.0.1` y `PORT=31821`. La petición devolvió `HTTP/1.1 200 OK`, `Content-Type: application/json; charset=utf-8` y `{"status":"ok","service":"goplan-api"}`. |
 
 En esta revisión, `docker info` devolvió código 0 con cliente y motor `29.6.2` en el contexto `desktop-linux` (WSL 2). `docker compose version` devolvió código 0 y versión `v5.3.1`. El diagnóstico anterior de Docker queda como evidencia histórica.
+
+### Verificación posterior a la revisión técnica
+
+Comprobaciones ejecutadas el 1 de diciembre de 2026 en `backend/`, con Node.js `24.18.0` y npm `11.16.0`. El árbol verificado en `8b38724` coincide con el del commit revisado `54034bb`.
+
+| Comando | Resultado |
+| --- | --- |
+| `npm ci` | Código 0. Reinstaló 189 paquetes desde `package-lock.json` sin modificar el lockfile. npm informó 0 vulnerabilidades. |
+| `npm test` | Código 0. Compilación correcta y 54 pruebas aprobadas (52 unitarias y 2 de integración). |
+| `npm run lint` | Código 0. ESLint sin errores ni advertencias. |
+| `npm run typecheck` | Código 0. TypeScript sin errores. |
+| `npm run format:check` | Código 0. Todos los archivos comprobados cumplen el formato de Prettier. |
 
 ## Diagnóstico histórico del PR #2
 
