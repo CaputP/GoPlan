@@ -6,13 +6,13 @@ Este repositorio contiene el proyecto Flutter inicial, con una pantalla de conta
 
 ## Stack
 
-| Área | Estado en GP-BASE-001 |
+| Área | Decisión de arquitectura base |
 | --- | --- |
 | App móvil | Flutter y Dart son la base vigente. Flutter 3.47.2 estable incluye Dart 3.13.2. `pubspec.yaml` requiere Dart `^3.13.2`. |
-| Librerías de la app | Riverpod, go_router y Dio figuran en el stack de referencia. Su adopción se decide por historia. |
-| Servicios | La referencia propone NestJS/TypeScript y API REST, WebSockets para el chat, PostgreSQL/PostGIS, Mapbox, Firebase Cloud Messaging y Docker Compose. Su adopción queda sujeta al registro de decisiones y los ADR correspondientes. |
+| Librerías de la app | Riverpod para estado, go_router para navegación y Dio para HTTP. Su incorporación queda para historias posteriores. |
+| Servicios | NestJS y TypeScript como monolito modular, PostgreSQL con PostGIS, Mapbox detrás de una capa de servicio, Docker Compose para desarrollo local, WebSockets para chat y Firebase Cloud Messaging para notificaciones. |
 
-Consulta la [arquitectura](docs/ARCHITECTURE.md) y el [registro de decisiones](docs/DECISIONS.md) para ver qué se ha validado.
+Consulta la [arquitectura](docs/ARCHITECTURE.md) y el [registro de decisiones](docs/DECISIONS.md) para distinguir las decisiones aceptadas y los componentes disponibles en el repositorio.
 
 ## Ejecutar Flutter
 

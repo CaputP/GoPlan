@@ -2,7 +2,7 @@
 
 - **Fecha:** 2026-12-01
 - **Historia:** GP-BASE-001
-- **Estado:** Propuesto, pendiente de revisión documental. El usuario ya autorizó conservar Flutter en la raíz.
+- **Estado:** Aceptado por Dirección técnica (usuario), 2026-12-01, en la solicitud de correcciones de GP-BASE-001.
 
 ## Contexto
 
@@ -14,11 +14,11 @@ El repositorio contiene Flutter en la raíz y `lib/main.dart` aún implementa el
 2. Trasladar Flutter a `mobile/` o `apps/mobile/`, ajustando rutas y automatizaciones.
 3. Dividir desde ahora los componentes en repositorios diferentes.
 
-## Decisión propuesta
+## Decisión
 
 Conservar `pubspec.yaml`, `lib/`, `test/` y los directorios de plataforma en sus ubicaciones actuales, conforme a la autorización del usuario. Documentar `backend/` e `infrastructure/` como ubicaciones futuras; no crearlas ni generar servicios en GP-BASE-001.
 
-Cada componente tendrá configuración y comandos propios. Flutter consumirá contratos de red explícitos; el backend no será una dependencia Dart. Esta decisión no aprueba por sí sola NestJS, Mapbox, PostGIS u otras incorporaciones pendientes.
+Cada componente tendrá configuración y comandos propios. Flutter consumirá contratos de red explícitos; el backend no será una dependencia Dart. Las decisiones de stack ratificadas se registran por separado en ADR-0002 a ADR-0007; su aceptación no significa que esos componentes estén implementados.
 
 ## Consecuencias y reversión
 
@@ -30,5 +30,6 @@ Cada componente tendrá configuración y comandos propios. Flutter consumirá co
 
 - Lectura de `lib/main.dart` y `pubspec.yaml`: base Flutter y contador inicial.
 - Indicación del usuario transmitida en GP-BASE-001: mantener Flutter en la raíz, sin mover ni generar proyectos.
+- Ratificación de Dirección técnica en la solicitud de correcciones de GP-BASE-001, 2026-12-01: conservar Flutter en la raíz. Esta aceptación arquitectónica no acepta la historia ni sustituye su revisión y evidencia.
 - Referencias del ZIP: `GoPlan-Setup/00_INSTRUCCIONES_DEL_PROYECTO.md` y `GoPlan-Setup/templates/DECISIONS.md`.
 - Validación de esta decisión: revisar que el cambio permanezca documental y no reubique la app ni altere sus dependencias. Las pruebas de ejecución se registran por separado cuando se ejecuten; este ADR no declara resultados.
