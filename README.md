@@ -35,6 +35,10 @@ flutter analyze
 flutter test
 ```
 
+## Ejecutar el backend
+
+El servicio REST vive en `backend/`. Su guía incluye instalación, variables de entorno, `GET /health` y pruebas. [Guía del backend](backend/README.md)
+
 ## Documentación
 
 - [Reglas de ingeniería](AGENTS.md)

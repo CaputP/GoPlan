@@ -4,15 +4,36 @@ Verificación del 1 de diciembre de 2026 en `CaputP/GoPlan`.
 
 ## GP-BASE-001
 
-**Estado de la historia: Review.** La aceptación definitiva de GP-BASE-001 queda pendiente de la revisión de estas correcciones.
+**Estado de la historia: Done.** Dirección técnica revisó ambos PR y aceptó el alcance documental en la solicitud de GP-API-001.
 
-**Estado de integración:** el [PR #1](https://github.com/CaputP/GoPlan/pull/1) se fusionó en `main` el 1 de diciembre de 2026, commit de integración `d8ddbf1720517b1227ddc4ae84201f2e80be162c`. El PR complementario parte de ese commit. La integración del PR #1 acredita la incorporación de sus archivos al repositorio.
+**Estado de integración:** el [PR #1](https://github.com/CaputP/GoPlan/pull/1) y el [PR #2](https://github.com/CaputP/GoPlan/pull/2) se fusionaron en `main` el 1 de diciembre de 2026. Los commits de integración son `d8ddbf1720517b1227ddc4ae84201f2e80be162c` y `cb9e76b3f5a73935bc4af225f488c8fe9c690675`, respectivamente.
 
 La implementación actual es el contador Flutter con una prueba de widget. Esta historia conserva ese proyecto en la raíz y añade documentación y reglas de Git. [La arquitectura](ARCHITECTURE.md) propone incorporar `backend/` e `infrastructure/` en historias separadas. Autenticación, mapas, chat y Planes permanecen en [el backlog](BACKLOG.md).
 
-Rama de correcciones: `chore/GP-BASE-001-technical-review`. Las decisiones de arquitectura base establecidas por Dirección técnica se registran en [los ADR](adr/README.md).
+Las decisiones de arquitectura base establecidas por Dirección técnica se registran en [los ADR](adr/README.md).
 
-## Diagnóstico de la revisión técnica
+## GP-API-001
+
+**Estado: Review.** Subtarea autorizada de [GP-TECH-001](BACKLOG.md), centrada en el backend mínimo establecido en el [ADR-0002](adr/ADR-0002-backend-nestjs-modular.md). Rama `feature/GP-API-001-backend-foundation`, con base en `cb9e76b`. GP-TECH-001 conserva su alcance e identificador. GP-API-001 queda pendiente de aceptación e integración.
+
+El servicio REST se inicia de forma independiente en `backend/`, con módulos de aplicación y salud, configuración validada y `GET /health`. Los comandos de ejecución se describen en [la guía del backend](../backend/README.md).
+
+### Evidencia de GP-API-001
+
+Las comprobaciones de npm se hicieron en `backend/` con Node.js 24.18.0, npm 11.16.0, NestJS 12.6.3 y TypeScript 6.0.3.
+
+| Comando | Resultado |
+| --- | --- |
+| `npm install --ignore-scripts` | Código 0. Se generó `package-lock.json`. El registro npm informó 0 vulnerabilidades en ese momento. |
+| `npm test` | Código 0. Incluye `npm run build` y 54 pruebas aprobadas, 52 unitarias y 2 de integración. Se comprobó HTTP real, ruta inexistente y arranque con configuración inválida. |
+| `npm run typecheck` | Código 0. Compilador sin emisión y sin errores. |
+| `npm run lint` | Código 0. ESLint sin errores ni advertencias. |
+| `npm run format:check` | Código 0. Prettier conforme. |
+| `npm start` y `curl -i http://127.0.0.1:31821/health` | Se inició con `HOST=127.0.0.1` y `PORT=31821`. La petición devolvió `HTTP/1.1 200 OK`, `Content-Type: application/json; charset=utf-8` y `{"status":"ok","service":"goplan-api"}`. |
+
+En esta revisión, `docker info` devolvió código 0 con cliente y motor `29.6.2` en el contexto `desktop-linux` (WSL 2). `docker compose version` devolvió código 0 y versión `v5.3.1`. El diagnóstico anterior de Docker queda como evidencia histórica.
+
+## Diagnóstico histórico del PR #2
 
 | Comando | Resultado |
 | --- | --- |

@@ -1,0 +1,37 @@
+{
+  "name": "goplan-api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Backend REST de GoPlan",
+  "type": "commonjs",
+  "engines": {
+    "node": "^24.18.0"
+  },
+  "scripts": {
+    "build": "tsc --project tsconfig.json",
+    "start": "node --env-file-if-exists=.env dist/main.js",
+    "typecheck": "tsc --project tsconfig.json --noEmit",
+    "lint": "eslint --max-warnings=0 .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "npm run build && node --test \"test/**/*.test.cjs\"",
+    "test:unit": "npm run build && node --test \"test/unit/*.test.cjs\"",
+    "test:integration": "npm run build && node --test \"test/integration/*.test.cjs\""
+  },
+  "dependencies": {
+    "@nestjs/common": "12.6.3",
+    "@nestjs/core": "12.6.3",
+    "@nestjs/platform-node": "12.6.3",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.19.4",
+    "eslint": "10.16.0",
+    "globals": "17.15.0",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0"
+  }
+}
