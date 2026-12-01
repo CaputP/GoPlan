@@ -1,12 +1,13 @@
 # Backlog de GoPlan
 
-Base comprobada: `main` en `96e7d2d` contiene la aplicación contador de Flutter. Esta base no implementa las funciones sociales de GoPlan. El paquete `GoPlan_Organizacion_Profesional.zip` sirve como referencia de organización y producto; sus ejemplos no prueban entregas ni aprobación de historias.
+Baseline original: `main` en `96e7d2d` contenía el contador Flutter. GP-BASE-001 fue aprobada por Dirección técnica e integrada mediante los PR #1 y #2; está **Done**. La evidencia y el estado de cada entrega se mantienen en [PROJECT_STATUS.md](PROJECT_STATUS.md). Las funciones sociales siguen pendientes. El paquete `GoPlan_Organizacion_Profesional.zip` es una referencia de organización y producto, no evidencia de implementación.
 
 ## Entrega actual
 
 | ID | Objetivo | Prioridad | Dependencias | Estado |
 |---|---|---|---|---|
 | GP-BASE-001 | Establecer una base de trabajo trazable sobre el repositorio Flutter existente | Alta | Baseline `96e7d2d` | [Consultar estado y evidencia](PROJECT_STATUS.md#gp-base-001) |
+| GP-API-001 | Subtarea autorizada de GP-TECH-001: backend independiente NestJS/TypeScript con configuración validada y endpoint de salud | Alta | GP-BASE-001; alcance técnico autorizado por Dirección | [Consultar estado y evidencia](PROJECT_STATUS.md#gp-api-001) |
 
 Criterios de aceptación de GP-BASE-001:
 
@@ -16,16 +17,26 @@ Criterios de aceptación de GP-BASE-001:
 - Preparar un PR pequeño y revisable contra `main` con la rama solicitada, el alcance y la evidencia de las comprobaciones.
 - Conservar el comportamiento de la base Flutter salvo cambios expresamente incluidos y verificados en el PR.
 
-`Review` significa pendiente de revisión, no aceptado ni integrado. GP-BASE-001 solo puede pasar a `Done` tras la revisión, integración y cumplimiento verificable de la definición de terminado. No se asigna porcentaje de avance.
+GP-API-001 pasa a `Review` al entregar su PR; no se declara terminada antes de su revisión e integración. Su autorización se limita al backend mínimo y no completa GP-TECH-001 ni resuelve GP-REQ-001.
+
+Criterios de aceptación de GP-API-001:
+
+- `backend/` ejecutable de forma independiente, con NestJS 12, TypeScript y módulos raíz y salud.
+- `GET /health` responde HTTP `200` y JSON `{ "status": "ok", "service": "goplan-api" }`.
+- Configuración validada al arrancar, con ejemplo sin secretos y errores claros para valores inválidos.
+- Compilación y pruebas pertinentes ejecutadas, con evidencia enlazada desde `PROJECT_STATUS.md` y PR revisable.
+- Sin dependencias de Flutter, base de datos ni `infrastructure/`; sin implementar funcionalidades de producto en esta subtarea.
+
+`Review` significa pendiente de revisión, no aceptado ni integrado. No se asigna porcentaje de avance.
 
 ## Seguimiento posterior propuesto
 
-Estas filas son propuestas para descomponer y aprobar; no constituyen historias aprobadas ni compromisos de implementación. Cada criterio orienta una futura entrega comprobable.
+Estas filas son propuestas para descomponer y aprobar; no constituyen historias aprobadas en su totalidad. La excepción acotada es GP-API-001, autorizada bajo GP-TECH-001 y registrada arriba. Cada criterio orienta una futura entrega comprobable.
 
 | Hito | ID propuesto | Objetivo y criterio de aceptación propuesto | Prioridad | Dependencias | Estado |
 |---|---|---|---|---|---|
 | M0 · Base técnica | GP-REQ-001 | Resolver las preguntas de requisitos y publicar una versión identificada del alcance, con decisiones y aceptación registradas | Alta | GP-BASE-001 | Propuesta |
-| M0 · Base técnica | GP-TECH-001 | Concretar contratos y base técnica conforme a la arquitectura acordada; demostrar arranque y comprobaciones reproducibles | Alta | GP-BASE-001, GP-REQ-001 | Propuesta |
+| M0 · Base técnica | GP-TECH-001 | Concretar contratos y base técnica conforme a la arquitectura acordada; demostrar arranque y comprobaciones reproducibles. Contiene la subtarea autorizada GP-API-001 | Alta | GP-BASE-001, GP-REQ-001 | Propuesta con GP-API-001 autorizada; no completo |
 | M1 · Identidad | GP-ID-001 | Definir e implementar registro, mayoría de edad y verificación universitaria; probar acceso permitido y rechazado según estados aprobados | Alta | GP-REQ-001, GP-TECH-001 | Propuesta |
 | M2 · Mapa | GP-GEO-001 | Descubrir Planes autorizados en Cusco; demostrar que mapa y respuestas públicas no exponen coordenadas privadas exactas | Alta | GP-ID-001, GP-PRIV-001 | Propuesta |
 | M3 · Planes | GP-PLAN-001 | Crear y consultar un Plan con campos, visibilidad y transiciones aprobadas; validar fechas, permisos y cupos que excluyen al creador | Alta | GP-ID-001, GP-GEO-001 | Propuesta |
