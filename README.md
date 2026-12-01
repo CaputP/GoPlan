@@ -1,17 +1,45 @@
-# goplan
+# GoPlan
 
-A new Flutter project.
+GoPlan es una app móvil para que universitarios verificados mayores de 18 años se conozcan organizando actividades presenciales. El piloto se plantea para Cusco, Perú. Las personas descubren o crean un Plan, solicitan participar y coordinan con el grupo una vez aceptadas.
 
-## Getting Started
+Este repositorio contiene el proyecto Flutter inicial, con una pantalla de contador y su prueba de widget. El avance de cada historia se registra en [el estado del proyecto](docs/PROJECT_STATUS.md).
 
-This project is a starting point for a Flutter application.
+## Stack
 
-A few resources to get you started if this is your first Flutter project:
+| Área | Estado en GP-BASE-001 |
+| --- | --- |
+| App móvil | Flutter y Dart son la base vigente. Flutter 3.47.2 estable incluye Dart 3.13.2. `pubspec.yaml` requiere Dart `^3.13.2`. |
+| Librerías de la app | Riverpod, go_router y Dio figuran en el stack de referencia. Su adopción se decide por historia. |
+| Servicios | La referencia propone NestJS/TypeScript y API REST, WebSockets para el chat, PostgreSQL/PostGIS, Mapbox, Firebase Cloud Messaging y Docker Compose. Su adopción queda sujeta al registro de decisiones y los ADR correspondientes. |
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+Consulta la [arquitectura](docs/ARCHITECTURE.md) y el [registro de decisiones](docs/DECISIONS.md) para ver qué se ha validado.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Ejecutar Flutter
+
+Instala Flutter estable con Dart compatible con `pubspec.yaml`. Para Android, configura el SDK y arranca un emulador o conecta un dispositivo con depuración habilitada. Para iOS, usa macOS con Xcode y un simulador o dispositivo configurado.
+
+Desde la raíz del repositorio:
+
+```sh
+flutter --version
+flutter doctor -v
+flutter pub get
+flutter devices
+flutter run -d <id-del-dispositivo>
+```
+
+Sustituye `<id-del-dispositivo>` por un ID de `flutter devices`. El contador inicial funciona con las dependencias Flutter del repositorio y no necesita backend ni credenciales de proveedores.
+
+```sh
+flutter analyze
+flutter test
+```
+
+## Documentación
+
+- [Reglas de ingeniería](AGENTS.md)
+- [Estado y evidencia de verificación](docs/PROJECT_STATUS.md)
+- [Backlog](docs/BACKLOG.md)
+- [Arquitectura y evolución propuesta](docs/ARCHITECTURE.md)
+- [Decisiones y ADR](docs/DECISIONS.md)
+- [Requisitos de referencia](docs/requirements/README.md)

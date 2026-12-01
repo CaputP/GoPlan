@@ -1,0 +1,10 @@
+# Ingeniería de GoPlan
+
+- Trabaja sobre la app Flutter existente en la raíz. Conserva `lib/`, `test/`, `pubspec.yaml`, `pubspec.lock`, `.metadata` y los proyectos de plataforma. Mueve o regenera el proyecto solo como parte de una historia explícita con una decisión documentada.
+- Vincula cada cambio a una historia `GP-AREA-NNN` con objetivo, dependencias y criterios verificables. Usa una rama por historia y un PR pequeño. Evita cambios de formato, dependencias o funcionalidades ajenas al ticket.
+- Consulta `docs/requirements/`, los ADR aceptados y los contratos antes de implementar. Las instrucciones explícitas del usuario prevalecen. Si las fuentes discrepan, registra el conflicto en `docs/DECISIONS.md`. El código y las pruebas dan evidencia de lo implementado. Figma sirve para el diseño visual.
+- Registra los cambios de arquitectura, alcance, seguridad y stack en un ADR con contexto, alternativas, decisión y consecuencias. Mantén separados los hechos verificados y las propuestas pendientes en `docs/PROJECT_STATUS.md`.
+- Diseña y comprueba permisos en el servidor cuando exista. Separa solicitudes y membresías. El creador queda fuera de los cupos buscados. Un código privado habilita la vista autorizada. La admisión requiere aprobación. Restringe la ubicación exacta de sitios privados a participantes aceptados con autorización expresa del creador.
+- Conserva credenciales, claves de firma y configuración privada fuera del repositorio. Usa variables de entorno o un gestor de secretos y ejemplos sin valores reales. Minimiza datos personales en respuestas, registros y pruebas.
+- Para cambios Flutter, ejecuta `flutter analyze` y `flutter test`. Añade pruebas para los comportamientos o permisos afectados cuando hagan falta. Registra comandos, resultados reales y bloqueos. Usa `Done` después de integrar y cumplir los criterios con evidencia.
+- En GP-BASE-001 el alcance es documentación, configuración de Git y verificación. Autenticación, mapas, chat y Planes corresponden a historias posteriores.
