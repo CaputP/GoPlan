@@ -1,6 +1,6 @@
 # Estado de GoPlan
 
-Verificación del 1 de diciembre de 2026 en `CaputP/GoPlan`.
+Última verificación del 5 de diciembre de 2026 en `CaputP/GoPlan`.
 
 ## GP-BASE-001
 
@@ -46,6 +46,24 @@ Comprobaciones ejecutadas el 1 de diciembre de 2026 en `backend/`, con Node.js `
 | `npm run lint` | Código 0. ESLint sin errores ni advertencias. |
 | `npm run typecheck` | Código 0. TypeScript sin errores. |
 | `npm run format:check` | Código 0. Todos los archivos comprobados cumplen el formato de Prettier. |
+
+## GP-DB-001
+
+**Estado: Review.** Subtarea de [GP-TECH-001](BACKLOG.md) en `feature/GP-DB-001-postgis-foundation`, creada desde `main` en `4052c14`. PostgreSQL/PostGIS, configuración local y conexión desde NestJS implementados. La integración y el [ADR-0008](adr/ADR-0008-acceso-sql-y-bootstrap-postgis.md) quedan pendientes de revisión.
+
+Validación del 5 de diciembre de 2026 en Windows con Node.js `24.18.0`, Docker Engine `29.6.2`, Docker Compose `v5.3.1` y `pg` `8.23.1`. La imagen fijada `postgis/postgis:18-3.7` ejecutó PostgreSQL `18.7` y PostGIS `3.7.0`. Se usó el proyecto Compose aislado `goplan-db-001-qa-20261205` con `127.0.0.1:55431` y un volumen dedicado.
+
+| Comprobación | Resultado observado |
+| --- | --- |
+| `docker compose config --quiet` y `up -d --wait db` | Código 0. Contenedor `healthy` y puerto publicado solo en loopback. |
+| `psql`, `pg_extension` y `ST_Distance` | PostGIS 3.7.0 habilitado. Los puntos ficticios `(0,0)` y `(1,0)` dieron `111319.491` metros. `goplan_app` no es superusuario. |
+| Conexión real y recuperación | En el mismo proceso NestJS, `/ready` devolvió `200 → 503 → 200` al detener y volver a iniciar el contenedor. `/health` devolvió `200` con PostgreSQL detenido. |
+| Persistencia y SQL de inicialización | La fila ficticia `id=1` se recuperó tras reiniciar el mismo contenedor con el mismo volumen. Los dos scripts SQL se reaplicaron con código 0 y `/ready` siguió en `200`. |
+| `npm ci` y `npm test` | Reinstalación desde lockfile, compilación y 93 pruebas aprobadas. Incluye las 54 pruebas anteriores. |
+| `npm run test:database` | Una prueba de integración aprobada contra PostGIS real mediante el rol de aplicación. |
+| `npm run lint`, `npm run typecheck`, `npm run format:check` | Todos con código 0. |
+
+El motor Docker estaba detenido durante la comprobación inicial y respondió en la verificación posterior. La prueba se hizo en un volumen nuevo. [Comandos de infraestructura](../infrastructure/README.md) · [Guía del backend](../backend/README.md)
 
 ## Diagnóstico histórico del PR #2
 

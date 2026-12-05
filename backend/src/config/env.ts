@@ -13,7 +13,7 @@ export class EnvironmentError extends Error {
   }
 }
 
-function isValidHost(host: string): boolean {
+export function isValidHost(host: string): boolean {
   if (isIP(host) !== 0) return true;
   if (host.length === 0 || host.length > 253 || /\s/.test(host)) return false;
   // A dotted numeric address must be a valid IP, not fall back to DNS.

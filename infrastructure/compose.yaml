@@ -1,0 +1,25 @@
+name: goplan-local
+
+services:
+  db:
+    image: postgis/postgis:18-3.7@sha256:50e0ff06abeb94b6722ec9b64ae06adea4271b0c7f200934b81be72a2d7a827a
+    platform: linux/amd64
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-goplan}
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en infrastructure/.env}
+      GOPLAN_DB_PASSWORD: ${GOPLAN_DB_PASSWORD:?Define GOPLAN_DB_PASSWORD en infrastructure/.env}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - ./init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready --host=127.0.0.1 --port=5432 --username=postgres --dbname=\"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+volumes:
+  postgres_data:
