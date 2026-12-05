@@ -11,5 +11,6 @@ Los ADR registran contexto, alternativas, decisión, consecuencias y evidencia. 
 | [ADR-0005](ADR-0005-flutter-riverpod-router-dio.md) | Flutter, Riverpod, go_router y Dio | Aceptado |
 | [ADR-0006](ADR-0006-docker-compose-local.md) | Docker Compose para el entorno local | Aceptado |
 | [ADR-0007](ADR-0007-websockets-fcm.md) | WebSockets para chat y FCM para notificaciones | Aceptado |
+| [ADR-0008](ADR-0008-acceso-sql-y-bootstrap-postgis.md) | Acceso SQL y habilitación de PostGIS | Propuesto |
 
-Dirección técnica (usuario) ratificó estas decisiones en la solicitud de correcciones de GP-BASE-001, registrada con fecha 2026-12-01. La ratificación resuelve el carácter pendiente de las propuestas del ZIP, como explica [DECISIONS.md](../DECISIONS.md). **Aceptar la arquitectura no acredita implementación, pruebas ni aceptación de GP-BASE-001.** Cada componente deberá implementarse y validarse en su historia.
+Dirección técnica ratificó los ADR-0001 a ADR-0007 en la solicitud de correcciones de GP-BASE-001 del 1 de diciembre de 2026. El [registro de decisiones](../DECISIONS.md) recoge la ratificación. La implementación y su evidencia se registran por historia.

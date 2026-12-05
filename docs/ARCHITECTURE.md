@@ -1,12 +1,12 @@
 # GoPlan — Arquitectura
 
-Historias: **GP-BASE-001** y **GP-API-001**, subtarea autorizada de **GP-TECH-001** · Actualización: **2026-12-01**.
+Historias: **GP-BASE-001**, **GP-API-001** y **GP-DB-001** · Actualización: **2026-12-05**.
 
 ## Estado comprobado
 
 El repositorio contiene un proyecto Flutter en la raíz. `lib/main.dart` implementa el contador inicial. `pubspec.yaml` declara Flutter y `cupertino_icons`, con `flutter_test` y `flutter_lints` para desarrollo. La evidencia de ejecución se registra en [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
-Flutter se conserva en la raíz según el [ADR-0001](adr/ADR-0001-flutter-en-raiz.md). GP-BASE-001 está Done, aprobada por Dirección técnica e integrada mediante los PR #1 y #2. GP-API-001 incorpora el backend mínimo en `feature/GP-API-001-backend-foundation`; su estado de revisión, integración y evidencia se registra en [PROJECT_STATUS.md](PROJECT_STATUS.md#gp-api-001). Esta subtarea no completa GP-TECH-001.
+Flutter se conserva en la raíz según el [ADR-0001](adr/ADR-0001-flutter-en-raiz.md). GP-BASE-001 y GP-API-001 están integradas y cerradas. GP-API-001 y GP-DB-001 son subtareas de GP-TECH-001. Su evidencia se registra en [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 ## Estructura y alcance
 
@@ -14,8 +14,8 @@ Flutter se conserva en la raíz según el [ADR-0001](adr/ADR-0001-flutter-en-rai
 |---|---|---|
 | `pubspec.yaml`, `lib/`, `test/` y directorios de plataforma en raíz | Aplicación Flutter y sus pruebas | Base existente |
 | `docs/` | Requisitos, decisiones, arquitectura, seguimiento y ADR | Documentación de GP-BASE-001 |
-| `backend/` | Servicio independiente NestJS 12/TypeScript, monolito modular | Backend mínimo implementado en la rama de GP-API-001; integración según PROJECT_STATUS |
-| `infrastructure/` | Docker Compose, PostgreSQL/PostGIS y configuración de operación | Directorio propuesto para una historia posterior |
+| `backend/` | Servicio REST NestJS 12 y TypeScript. Módulos de salud y base de datos | Base HTTP integrada en GP-API-001. Conexión a PostGIS en la entrega GP-DB-001 |
+| `infrastructure/` | Docker Compose, PostgreSQL/PostGIS, volumen persistente e inicialización | Entrega GP-DB-001 |
 
 Cada componente tiene su configuración y ciclo de ejecución propios. El backend no es una dependencia Dart ni se declara en `pubspec.yaml`. La futura integración móvil usará contratos de red explícitos; compartir repositorio no implica compartir runtime.
 
@@ -23,7 +23,13 @@ Cada componente tiene su configuración y ciclo de ejecución propios. El backen
 
 NestJS 12 y TypeScript organizan el servicio en un módulo raíz y un módulo de salud. La interfaz es REST: `GET /health` devuelve HTTP `200` con `{ "status": "ok", "service": "goplan-api" }`. La configuración se valida al arrancar.
 
-Este endpoint comprueba que el servicio HTTP responde; no certifica disponibilidad de una base de datos ni de otros servicios. El backend mínimo no depende de Flutter, base de datos o `infrastructure/`. Autenticación, Planes, persistencia, WebSockets y notificaciones quedan para entregas posteriores. Los criterios de esta subtarea y su relación con GP-TECH-001 están en [BACKLOG.md](BACKLOG.md); la evidencia de ejecución se enlaza desde [PROJECT_STATUS.md](PROJECT_STATUS.md#gp-api-001).
+Este endpoint comprueba que el proceso HTTP responde, incluso con PostgreSQL detenido. La base HTTP se instala y prueba sin Flutter ni servicios externos. [Evidencia de GP-API-001](PROJECT_STATUS.md#gp-api-001)
+
+## Base de datos geoespacial · GP-DB-001
+
+Docker Compose ejecuta PostgreSQL con PostGIS y un volumen con nombre. La publicación del puerto se limita a `127.0.0.1`. NestJS usa `pg` con un pool y un rol de aplicación independiente. `GET /ready` responde `200` si puede consultar PostGIS y `503` si la base no está configurada, no responde o no tiene la extensión habilitada. [Guía de infraestructura](../infrastructure/README.md)
+
+La preparación usa SQL versionado. La app gestiona conexiones y comprobaciones de disponibilidad. El esquema del producto y la herramienta para sus migraciones quedan pendientes de sus historias. [ADR-0008](adr/ADR-0008-acceso-sql-y-bootstrap-postgis.md)
 
 ## Arquitectura base aceptada
 
@@ -43,14 +49,14 @@ Cada PR de implementación registrará versiones y compatibilidad verificadas, e
 
 Se propone configuración explícita de desarrollo, pruebas y producción. En Flutter, valores públicos como entorno y URL base de API podrán recibirse mediante `--dart-define`; sus nombres, lectura y validación se implementarán en una historia posterior. No existe todavía ese contrato de configuración en el contador.
 
-El backend mínimo dispone de configuración validada al arrancar y documentada en su propio directorio. Credenciales de base de datos, claves de firma y secretos de servicios futuros pertenecerán exclusivamente al servidor o a su gestor de secretos. Los valores compilados en la app no son secretos. `infrastructure/` deberá documentar sus variables y ejemplos sin credenciales cuando se implemente. Las URLs no se asumirán iguales para navegador, emulador y dispositivo físico.
+El backend valida sus variables al arrancar. Los ejemplos versionados describen la configuración de proceso y conexión. Las contraseñas quedan en el entorno local o en un gestor de secretos del servidor. Los valores compilados en la app móvil se consideran públicos. [Guía del backend](../backend/README.md)
 
 ## Secuencia de PR y evidencia requerida
 
 1. Acordar los requisitos y contratos de cada historia siguiendo los ADR aceptados.
 2. Preparar configuración, navegación y tema Flutter con pruebas pertinentes, conservando la raíz.
-3. Revisar GP-API-001: backend mínimo, configuración validada, endpoint de salud y pruebas; registrar su integración cuando corresponda.
-4. Incorporar Compose y PostGIS con arranque reproducible, comprobación de extensión, migración y prueba de conexión.
+3. GP-API-001 integrado. Base REST, configuración validada, salud y pruebas.
+4. Revisar GP-DB-001 con Compose, PostGIS y evidencia de conexión y persistencia.
 5. Entregar el flujo vertical de dos usuarios: crear Plan, solicitar, aprobar y coordinar; verificar cupos, privacidad y acceso al chat.
 
 Cada PR deberá adjuntar resultados realmente ejecutados. Las validaciones Flutter de referencia son `flutter analyze` y `flutter test`; su mera inclusión aquí no implica que hayan pasado. Los controles del backend mínimo se documentan en GP-API-001 y su evidencia en PROJECT_STATUS; los de infraestructura siguen pendientes.
