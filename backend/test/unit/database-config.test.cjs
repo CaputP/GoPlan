@@ -12,7 +12,19 @@ const valid = Object.freeze({
 
 test('database configuration is optional only when all DB variables are absent', () => {
   assert.equal(readDatabaseEnv(Object.freeze({})), undefined);
+  assert.equal(readDatabaseEnv({ NODE_ENV: 'development' }), undefined);
   assert.equal(readDatabaseEnv({ NODE_ENV: 'test' }), undefined);
+});
+
+test('production requires database configuration even when no DB variables are set', () => {
+  assert.throws(() => readDatabaseEnv({ NODE_ENV: 'production' }), /DB_HOST/);
+});
+
+test('production accepts complete database configuration', () => {
+  assert.deepEqual(
+    readDatabaseEnv({ ...valid, NODE_ENV: 'production' }),
+    readDatabaseEnv(valid),
+  );
 });
 
 test('complete database configuration maps to the pool contract without mutating input', () => {
@@ -46,7 +58,11 @@ for (const key of Object.keys(valid)) {
   test(`partial database configuration rejects missing ${key}`, () => {
     const input = { ...valid };
     delete input[key];
-    assert.throws(() => readDatabaseEnv(input));
+    assert.throws(() => readDatabaseEnv(input), new RegExp(key));
+    assert.throws(
+      () => readDatabaseEnv({ ...input, NODE_ENV: 'production' }),
+      new RegExp(key),
+    );
   });
   test(`database configuration rejects empty ${key}`, () => {
     assert.throws(() => readDatabaseEnv({ ...valid, [key]: '' }));

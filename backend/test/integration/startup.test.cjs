@@ -3,24 +3,42 @@ const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 const { resolve } = require('node:path');
 
-test('the executable fails promptly when PORT is invalid', () => {
+function runBackend(env) {
   const backendRoot = resolve(__dirname, '../..');
-  const result = spawnSync(
-    process.execPath,
-    [resolve(backendRoot, 'dist/main.js')],
-    {
-      cwd: backendRoot,
-      env: {
-        ...process.env,
-        NODE_ENV: 'test',
-        HOST: '127.0.0.1',
-        PORT: 'not-a-port',
-      },
-      encoding: 'utf8',
-      timeout: 8000,
-      windowsHide: true,
-    },
+  return spawnSync(process.execPath, [resolve(backendRoot, 'dist/main.js')], {
+    cwd: backendRoot,
+    env,
+    encoding: 'utf8',
+    timeout: 30000,
+    windowsHide: true,
+  });
+}
+
+test('the production executable fails before listening without DB configuration', () => {
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([key]) => !key.toUpperCase().startsWith('DB_'),
+    ),
   );
+  const result = runBackend({
+    ...env,
+    NODE_ENV: 'production',
+    HOST: '127.0.0.1',
+    PORT: '3000',
+  });
+
+  assert.ifError(result.error);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /DB_HOST/);
+});
+
+test('the executable fails promptly when PORT is invalid', () => {
+  const result = runBackend({
+    ...process.env,
+    NODE_ENV: 'test',
+    HOST: '127.0.0.1',
+    PORT: 'not-a-port',
+  });
   assert.equal(
     result.error,
     undefined,

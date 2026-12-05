@@ -11,6 +11,7 @@ Dirección técnica (usuario) ratificó las decisiones base en la solicitud de c
 | Plan como unidad central y mapa para descubrirlo | El ZIP lo registra como aprobado conceptualmente | Requiere requisitos y criterios verificables antes de implementar |
 | NestJS + TypeScript como monolito modular | Aceptada por ratificación explícita del usuario | [ADR-0002](adr/ADR-0002-backend-nestjs-modular.md); backend pendiente de implementación |
 | PostgreSQL + PostGIS | Aceptada por ratificación explícita del usuario | [ADR-0003](adr/ADR-0003-postgresql-postgis.md); esquema y migraciones posteriores |
+| Acceso `pg` y SQL de preparación de PostGIS | Aceptada para GP-DB-001 tras revisión del PR #5 | [ADR-0008](adr/ADR-0008-acceso-sql-y-bootstrap-postgis.md); acordar migraciones formales antes de añadir tablas del producto |
 | Mapbox desacoplado mediante una capa de servicio | Aceptada por ratificación explícita del usuario | [ADR-0004](adr/ADR-0004-mapbox-capa-servicio.md); integración pendiente |
 | Flutter + Riverpod + go_router + Dio | Aceptada por ratificación explícita del usuario | [ADR-0005](adr/ADR-0005-flutter-riverpod-router-dio.md); la base Flutter existente no acredita los paquetes integrados |
 | Docker Compose para el entorno local | Aceptada por ratificación explícita del usuario | [ADR-0006](adr/ADR-0006-docker-compose-local.md); sin decisión implícita de hosting |

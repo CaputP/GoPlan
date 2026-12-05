@@ -58,7 +58,7 @@ Inicia el entorno local de la [guía de infraestructura](../infrastructure/READM
 | `DB_USER`     | `goplan_app`                                    |
 | `DB_PASSWORD` | Contraseña local del rol, fuera del repositorio |
 
-El bloque de base de datos puede omitirse completo para arrancar solo el proceso HTTP. Si se configura, los cinco valores son obligatorios. Los valores inválidos detienen el arranque con un mensaje que identifica la variable.
+Con `NODE_ENV=development` o `test` se puede omitir todo el bloque para arrancar solo el proceso HTTP. Con `NODE_ENV=production`, los cinco valores son obligatorios. En todos los entornos, un bloque parcial o inválido detiene el arranque con un mensaje que identifica la variable.
 
 ```sh
 curl -i http://127.0.0.1:3000/ready
