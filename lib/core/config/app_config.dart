@@ -1,0 +1,53 @@
+enum AppEnvironment { development, test, production }
+
+class AppConfig {
+  const AppConfig._(this.environment, this.apiBaseUrl);
+
+  factory AppConfig.fromEnvironment() => AppConfig.parse(
+    appEnv: const String.fromEnvironment(
+      'APP_ENV',
+      defaultValue: bool.fromEnvironment('dart.vm.product')
+          ? 'production'
+          : 'development',
+    ),
+    apiBaseUrl: const bool.hasEnvironment('API_BASE_URL')
+        ? const String.fromEnvironment('API_BASE_URL')
+        : null,
+  );
+
+  factory AppConfig.parse({required String appEnv, String? apiBaseUrl}) {
+    final environment = switch (appEnv) {
+      'development' => AppEnvironment.development,
+      'test' => AppEnvironment.test,
+      'production' => AppEnvironment.production,
+      _ => throw const FormatException(
+        'APP_ENV debe ser development, test o production.',
+      ),
+    };
+    final production = environment == AppEnvironment.production;
+    final rawUrl = apiBaseUrl ?? (production ? '' : 'http://localhost:3000');
+    final url = Uri.tryParse(rawUrl);
+    if (url == null ||
+        rawUrl.contains(RegExp(r'\s|\\')) ||
+        !url.hasAuthority ||
+        url.host.isEmpty ||
+        RegExp(r'^[A-Za-z]+://[^/?#]*@').hasMatch(rawUrl) ||
+        url.hasQuery ||
+        url.hasFragment ||
+        url.port < 1 ||
+        url.port > 65535 ||
+        !(url.scheme == 'https' || (!production && url.scheme == 'http'))) {
+      throw const FormatException(
+        'API_BASE_URL debe ser una URL HTTP(S) sin credenciales, query ni fragmento. Producción requiere HTTPS.',
+      );
+    }
+
+    final baseUrl = url.path.endsWith('/')
+        ? url
+        : url.replace(path: '${url.path}/');
+    return AppConfig._(environment, baseUrl);
+  }
+
+  final AppEnvironment environment;
+  final Uri apiBaseUrl;
+}

@@ -8,7 +8,7 @@
 
 **Estado de integración:** el [PR #1](https://github.com/CaputP/GoPlan/pull/1) y el [PR #2](https://github.com/CaputP/GoPlan/pull/2) se fusionaron en `main` el 1 de diciembre de 2026. Los commits de integración son `d8ddbf1720517b1227ddc4ae84201f2e80be162c` y `cb9e76b3f5a73935bc4af225f488c8fe9c690675`, respectivamente.
 
-La implementación actual es el contador Flutter con una prueba de widget. Esta historia conserva ese proyecto en la raíz y añade documentación y reglas de Git. [La arquitectura](ARCHITECTURE.md) propone incorporar `backend/` e `infrastructure/` en historias separadas. Autenticación, mapas, chat y Planes permanecen en [el backlog](BACKLOG.md).
+La base integrada en GP-BASE-001 conservó el contador Flutter y su prueba de widget en la raíz, con documentación y reglas de Git. GP-API-001 y GP-DB-001 añadieron `backend/` e `infrastructure/`. Autenticación, mapas, chat y Planes permanecen en [el backlog](BACKLOG.md).
 
 Las decisiones de arquitectura base establecidas por Dirección técnica se registran en [los ADR](adr/README.md).
 
@@ -120,3 +120,28 @@ El APK se transfirió mediante `adb -s emulator-5554 install --no-streaming -r -
 | `git check-ignore -v` | Ignora entornos locales, configuración de firma y artefactos de backend. Permite `.env.example`, `.env.test.example` y `pubspec.lock`. |
 
 Los resultados de esta tabla corresponden a la revisión inicial. El registro de decisiones indica las fuentes y el alcance de cada aprobación. [Registro de decisiones](DECISIONS.md)
+
+## GP-MOB-001
+
+**Estado: Review.** Subtarea de [GP-TECH-001](BACKLOG.md) en `feature/GP-MOB-001-mobile-foundation`, basada en `main` en `0c055ab`. La aplicación conserva Flutter en la raíz y aplica el [ADR-0005](adr/ADR-0005-flutter-riverpod-router-dio.md) con `flutter_riverpod` 3.5.0, `go_router` 18.1.5 y `dio` 5.11.1. `flutter_svg` 2.5.1 renderiza el SVG oficial. Flutter 3.47.2 y Dart 3.13.2 resolvieron el lockfile.
+
+La pantalla inicial de desarrollo usa la paleta oscura y los estilos Inter verificados en [Foundations](https://www.figma.com/design/l1lrXdPijHe8V6vEz4CfFY?node-id=1-64), la tarjeta y el botón de [Components / Core](https://www.figma.com/design/l1lrXdPijHe8V6vEz4CfFY?node-id=2-2) y el isotipo oficial de [Brand / GoPlan](https://www.figma.com/design/l1lrXdPijHe8V6vEz4CfFY?node-id=11-27). Se incorporó el SVG exportado por Figma y se empaquetó [Inter](https://github.com/google/fonts/tree/main/ofl/inter) con [su licencia OFL](../assets/fonts/OFL-Inter.txt). El botón combina el morado y el fondo oscuro de la paleta para alcanzar una relación de contraste de 4,58:1 en su texto.
+
+La ruta `/diagnostico` usa Riverpod para consultar `GET /health` mediante Dio cuando se solicita. [Comandos de ejecución y contrato de entorno](../README.md#ejecutar-flutter)
+
+### Verificación móvil
+
+| Comando | Resultado observado |
+| --- | --- |
+| `flutter pub get` | Código 0. Resolución con `pubspec.lock` actualizado. |
+| `dart format --output=none --set-exit-if-changed lib test` | Código 0. Los 13 archivos ya cumplían el formato. |
+| `flutter test --no-pub` | Código 0. 22 pruebas aprobadas: 19 de configuración y cliente HTTP, 3 de widgets para navegación y diagnóstico. |
+| `flutter analyze --no-pub` | Código 0. `No issues found!` |
+| `flutter build apk --debug --no-pub` | Código 0. Gradle completó `assembleDebug` en 379,5 s en la primera compilación y en 70,7 s para el APK final, en `build/app/outputs/flutter-apk/app-debug.apk`. |
+| `adb -s emulator-5554 install --no-streaming -r -t build/app/outputs/flutter-apk/app-debug.apk` | `Success` con el APK final de 203900952 bytes. `pm path` confirmó la instalación y `am start` abrió `com.example.goplan/.MainActivity`. |
+| Emulador `Small_Phone`, Android 9 (API 28) | Se observó el inicio, se abrió el diagnóstico y `KEYCODE_BACK` volvió a la pantalla inicial. |
+| `adb -s emulator-5554 reverse tcp:3000 tcp:31823` y **Comprobar API** | El servicio NestJS real respondió `HTTP/1.1 200 OK` a `GET /health` en `127.0.0.1:31823`. El emulador accedió por `http://localhost:3000/health` y mostró «API disponible». |
+
+En el primer arranque el emulador mostró un aviso de Pixel Launcher. Al cerrarlo se pudo comprobar la interfaz de GoPlan. Las capturas corresponden al APK final. [Inicio en Android](evidence/gp-mob-001/inicio-android.png) · [Diagnóstico con respuesta real](evidence/gp-mob-001/diagnostico-android.png)
+
+El SDK informó una advertencia por la versión del XML de herramientas Android. Java emitió una advertencia por el acceso nativo de Gradle. La validación en iOS queda pendiente en un entorno macOS con Xcode.
