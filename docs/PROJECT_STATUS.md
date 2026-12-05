@@ -14,7 +14,7 @@ Las decisiones de arquitectura base establecidas por Dirección técnica se regi
 
 ## GP-API-001
 
-**Estado: Review.** Dirección técnica confirmó que `54034bb` cumple el alcance técnico. El código se integró a `main` mediante el [PR #3](https://github.com/CaputP/GoPlan/pull/3), con el commit `8b387245406228e5eaa73739f2e862061999a914`. Queda pendiente la aprobación e integración de la evidencia de cierre desde `feature/GP-API-001-backend-foundation`.
+**Estado: Done.** Dirección técnica aprobó el código y la evidencia. El [PR #3](https://github.com/CaputP/GoPlan/pull/3) integró el backend en `8b38724`. El [PR #4](https://github.com/CaputP/GoPlan/pull/4) integró el commit de evidencia `e544718` en `4052c14` el 5 de diciembre de 2026.
 
 GP-API-001 es una subtarea de [GP-TECH-001](BACKLOG.md) y sigue el [ADR-0002](adr/ADR-0002-backend-nestjs-modular.md). GP-TECH-001 conserva su alcance e identificador.
 
