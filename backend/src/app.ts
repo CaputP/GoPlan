@@ -8,7 +8,7 @@ import { readDatabaseEnv } from './database/database.config';
 export async function createApp(
   options: NestApplicationOptions = {},
 ): Promise<INestApplication> {
-  // Reject partial configuration before Nest creates providers or opens sockets.
+  // Validate the database environment before Nest creates providers or opens sockets.
   readDatabaseEnv(process.env);
   const app = await NestFactory.create(AppModule, new NodeAdapter(), {
     abortOnError: false,

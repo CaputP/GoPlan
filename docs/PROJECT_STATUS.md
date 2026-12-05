@@ -49,7 +49,9 @@ Comprobaciones ejecutadas el 1 de diciembre de 2026 en `backend/`, con Node.js `
 
 ## GP-DB-001
 
-**Estado: Review.** Subtarea de [GP-TECH-001](BACKLOG.md) en `feature/GP-DB-001-postgis-foundation`, creada desde `main` en `4052c14`. PostgreSQL/PostGIS, configuración local y conexión desde NestJS implementados. La integración y el [ADR-0008](adr/ADR-0008-acceso-sql-y-bootstrap-postgis.md) quedan pendientes de revisión.
+**Estado: Review, cierre pendiente de integración.** El [PR #5](https://github.com/CaputP/GoPlan/pull/5) integró PostgreSQL/PostGIS y la conexión desde NestJS en `main` con el commit `0c055ab73061b0bcaa8e3e8aaca702e48d68adeb`. GP-DB-001 es una subtarea de [GP-TECH-001](BACKLOG.md).
+
+Dirección técnica acepta el [ADR-0008](adr/ADR-0008-acceso-sql-y-bootstrap-postgis.md) para esta etapa. El mecanismo formal de migraciones debe acordarse antes de introducir tablas del producto. La rama `fix/GP-DB-001-production-db-config` contiene el ajuste de cierre: en producción se requiere el bloque completo `DB_*`, que sigue siendo opcional en desarrollo y pruebas. El ejemplo local usa el rol `goplan_app`.
 
 Validación del 5 de diciembre de 2026 en Windows con Node.js `24.18.0`, Docker Engine `29.6.2`, Docker Compose `v5.3.1` y `pg` `8.23.1`. La imagen fijada `postgis/postgis:18-3.7` ejecutó PostgreSQL `18.7` y PostGIS `3.7.0`. Se usó el proyecto Compose aislado `goplan-db-001-qa-20261205` con `127.0.0.1:55431` y un volumen dedicado.
 
@@ -64,6 +66,20 @@ Validación del 5 de diciembre de 2026 en Windows con Node.js `24.18.0`, Docker 
 | `npm run lint`, `npm run typecheck`, `npm run format:check` | Todos con código 0. |
 
 El motor Docker estaba detenido durante la comprobación inicial y respondió en la verificación posterior. La prueba se hizo en un volumen nuevo. [Comandos de infraestructura](../infrastructure/README.md) · [Guía del backend](../backend/README.md)
+
+### Verificación del cierre de GP-DB-001
+
+Comprobaciones del 5 de diciembre de 2026 en Windows con Node.js `24.18.0` y npm `11.16.0`.
+
+| Comando | Resultado observado |
+| --- | --- |
+| `npm ci` | Código 0. Instaló 204 paquetes desde `package-lock.json`. npm informó 0 vulnerabilidades. |
+| `npm test` | Código 0. Incluye `npm run build` y 96 pruebas aprobadas. Se comprobó la validación de producción con configuración ausente, parcial y completa, así como la omisión total en desarrollo y pruebas. |
+| PowerShell: `$env:NODE_ENV = 'production'; npm.cmd test` | Código 0. Compilación y 96 pruebas aprobadas. Los casos HTTP fijan y restauran `NODE_ENV` durante su ejecución. |
+| `npm run lint`, `npm run typecheck`, `npm run format:check` | Código 0 en las comprobaciones finales. |
+| `node dist/main.js` con `NODE_ENV=production` y sin `DB_*` | Código 1 y mensaje que identifica `DB_HOST`. El proceso terminó en 9,04 s. |
+
+Los subprocesos de arranque agotaron el límite inicial de 8 s. El límite de las pruebas se ajustó a 30 s y se mantuvieron las aserciones sobre el código de salida y el mensaje de error. La evidencia de PostGIS y persistencia corresponde a la validación previa del PR #5.
 
 ## Diagnóstico histórico del PR #2
 

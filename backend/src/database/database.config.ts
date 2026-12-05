@@ -28,7 +28,7 @@ export function readDatabaseEnv(
   const configured = Object.keys(env).some(
     (key) => key.startsWith('DB_') && env[key] !== undefined,
   );
-  if (!configured) return undefined;
+  if (!configured && env.NODE_ENV !== 'production') return undefined;
 
   const host = required(env, 'DB_HOST');
   if (!isValidHost(host)) {
