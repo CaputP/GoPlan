@@ -3,10 +3,18 @@ const assert = require('node:assert/strict');
 const { createApp } = require('../../dist/app.js');
 
 test('GET /health exposes the exact public health contract over HTTP', async (t) => {
-  const app = await createApp({ logger: false });
+  const previousNodeEnv = process.env.NODE_ENV;
+  let app;
   t.after(async () => {
-    await app.close();
+    try {
+      if (app) await app.close();
+    } finally {
+      if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = previousNodeEnv;
+    }
   });
+  process.env.NODE_ENV = 'test';
+  app = await createApp({ logger: false });
   await app.listen(0, '127.0.0.1');
   const baseUrl = await app.getUrl();
 

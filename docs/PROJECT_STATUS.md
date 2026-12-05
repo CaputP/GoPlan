@@ -75,6 +75,7 @@ Comprobaciones del 5 de diciembre de 2026 en Windows con Node.js `24.18.0` y npm
 | --- | --- |
 | `npm ci` | Código 0. Instaló 204 paquetes desde `package-lock.json`. npm informó 0 vulnerabilidades. |
 | `npm test` | Código 0. Incluye `npm run build` y 96 pruebas aprobadas. Se comprobó la validación de producción con configuración ausente, parcial y completa, así como la omisión total en desarrollo y pruebas. |
+| PowerShell: `$env:NODE_ENV = 'production'; npm.cmd test` | Código 0. Compilación y 96 pruebas aprobadas. Los casos HTTP fijan y restauran `NODE_ENV` durante su ejecución. |
 | `npm run lint`, `npm run typecheck`, `npm run format:check` | Código 0 en las comprobaciones finales. |
 | `node dist/main.js` con `NODE_ENV=production` y sin `DB_*` | Código 1 y mensaje que identifica `DB_HOST`. El proceso terminó en 9,04 s. |
 

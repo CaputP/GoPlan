@@ -5,7 +5,9 @@ test('without database configuration readiness is 503 while liveness stays 200',
   // Node's default test runner isolates each file in its own process. This file
   // contains one test; restore the environment even when app creation fails.
   const keys = Object.keys(process.env).filter((key) => key.startsWith('DB_'));
-  const previous = new Map(keys.map((key) => [key, process.env[key]]));
+  const previous = new Map(
+    [...keys, 'NODE_ENV'].map((key) => [key, process.env[key]]),
+  );
   let app;
   t.after(async () => {
     try {
@@ -18,6 +20,7 @@ test('without database configuration readiness is 503 while liveness stays 200',
     }
   });
   for (const key of keys) delete process.env[key];
+  process.env.NODE_ENV = 'test';
   const { createApp } = require('../../dist/app.js');
   app = await createApp({ logger: false });
   await app.listen(0, '127.0.0.1');
