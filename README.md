@@ -2,14 +2,14 @@
 
 GoPlan es una app móvil para que universitarios verificados mayores de 18 años se conozcan organizando actividades presenciales. El piloto se plantea para Cusco, Perú. Las personas descubren o crean un Plan, solicitan participar y coordinan con el grupo una vez aceptadas.
 
-Este repositorio contiene el proyecto Flutter inicial, con una pantalla de contador y su prueba de widget. El avance de cada historia se registra en [el estado del proyecto](docs/PROJECT_STATUS.md).
+La base móvil incluye una pantalla de inicio para desarrollo y un diagnóstico opcional de la API. El avance de cada historia se registra en [el estado del proyecto](docs/PROJECT_STATUS.md).
 
 ## Stack
 
 | Área | Decisión de arquitectura base |
 | --- | --- |
 | App móvil | Flutter y Dart son la base vigente. Flutter 3.47.2 estable incluye Dart 3.13.2. `pubspec.yaml` requiere Dart `^3.13.2`. |
-| Librerías de la app | Riverpod para estado, go_router para navegación y Dio para HTTP. Su incorporación queda para historias posteriores. |
+| Librerías de la app | Riverpod para estado e inyección, go_router para navegación y Dio para HTTP. |
 | Servicios | NestJS y TypeScript como monolito modular, PostgreSQL con PostGIS, Mapbox detrás de una capa de servicio, Docker Compose para desarrollo local, WebSockets para chat y Firebase Cloud Messaging para notificaciones. |
 
 Consulta la [arquitectura](docs/ARCHITECTURE.md) y el [registro de decisiones](docs/DECISIONS.md) para distinguir las decisiones aceptadas y los componentes disponibles en el repositorio.
@@ -28,11 +28,26 @@ flutter devices
 flutter run -d <id-del-dispositivo>
 ```
 
-Sustituye `<id-del-dispositivo>` por un ID de `flutter devices`. El contador inicial funciona con las dependencias Flutter del repositorio y no necesita backend ni credenciales de proveedores.
+Sustituye `<id-del-dispositivo>` por un ID de `flutter devices`. El inicio abre de forma independiente del backend. La acción **Comprobar API** consulta `GET /health` cuando se solicita.
+
+| `dart-define` | Valores |
+| --- | --- |
+| `APP_ENV` | `development`, `test` o `production`. Los valores por defecto son `development` en depuración y perfil y `production` en release. |
+| `API_BASE_URL` | URL base pública. Por defecto, `http://localhost:3000` en desarrollo y pruebas. En producción se requiere una URL HTTPS explícita. |
+
+Para probar la API local en un emulador Android, inicia el backend en `127.0.0.1:3000` y redirige ese puerto con ADB. El manifiesto Android permite HTTP a `localhost` en debug. En iOS, usa una URL HTTPS accesible desde el dispositivo o simulador.
+
+```sh
+adb -s <id-del-dispositivo> reverse tcp:3000 tcp:3000
+flutter run -d <id-del-dispositivo> --dart-define=APP_ENV=development --dart-define=API_BASE_URL=http://localhost:3000
+```
+
+Los valores de `dart-define` se compilan en el binario y son públicos. La URL excluye credenciales, parámetros y fragmentos.
 
 ```sh
 flutter analyze
 flutter test
+flutter build apk --debug
 ```
 
 ## Ejecutar el backend

@@ -9,6 +9,7 @@ Baseline original: `main` en `96e7d2d` contenía el contador Flutter. GP-BASE-00
 | GP-BASE-001 | Establecer una base de trabajo trazable sobre el repositorio Flutter existente | Alta | Baseline `96e7d2d` | [Consultar estado y evidencia](PROJECT_STATUS.md#gp-base-001) |
 | GP-API-001 | Subtarea autorizada de GP-TECH-001: backend independiente NestJS/TypeScript con configuración validada y endpoint de salud | Alta | GP-BASE-001; alcance técnico autorizado por Dirección | [Consultar estado y evidencia](PROJECT_STATUS.md#gp-api-001) |
 | GP-DB-001 | Subtarea de GP-TECH-001 para habilitar PostgreSQL/PostGIS en Compose y conectar NestJS | Alta | GP-API-001 | [Consultar estado y evidencia](PROJECT_STATUS.md#gp-db-001) |
+| GP-MOB-001 | Subtarea de GP-TECH-001 para preparar navegación, configuración, cliente HTTP y tema en Flutter con prioridad Android | Alta | GP-BASE-001, ADR-0005. GP-API-001 para diagnóstico HTTP | [Consultar estado y evidencia](PROJECT_STATUS.md#gp-mob-001) |
 
 Criterios de aceptación de GP-BASE-001:
 
@@ -35,6 +36,13 @@ Criterios de aceptación de GP-DB-001:
 - Una consulta espacial con datos ficticios y una comprobación tras reiniciar demuestran PostGIS y persistencia.
 - Las pruebas y el análisis del backend pasan, con instrucciones reproducibles y un PR para revisión técnica.
 
+Criterios de aceptación de GP-MOB-001:
+
+- Flutter conserva la raíz. La app arranca en Android y compila el APK de depuración.
+- Riverpod, go_router y Dio se integran con configuración mediante `dart-define`, tiempos máximos de red y pruebas de navegación.
+- El tema oscuro y los recursos de marca se verifican contra el Figma oficial. La pantalla inicial permite probar la infraestructura de la app.
+- El análisis estático y las pruebas pasan. El estado registra la evidencia de Android.
+
 ## Seguimiento posterior propuesto
 
 Estas filas orientan entregas futuras. Las subtareas autorizadas de GP-TECH-001 se registran arriba.
@@ -42,7 +50,7 @@ Estas filas orientan entregas futuras. Las subtareas autorizadas de GP-TECH-001 
 | Hito | ID propuesto | Objetivo y criterio de aceptación propuesto | Prioridad | Dependencias | Estado |
 |---|---|---|---|---|---|
 | M0 · Base técnica | GP-REQ-001 | Resolver las preguntas de requisitos y publicar una versión identificada del alcance, con decisiones y aceptación registradas | Alta | GP-BASE-001 | Propuesta |
-| M0 · Base técnica | GP-TECH-001 | Concretar contratos y base técnica conforme a la arquitectura acordada. Incluye GP-API-001 y GP-DB-001 | Alta | GP-BASE-001, GP-REQ-001 | Subtareas según su evidencia. Alcance restante pendiente |
+| M0 · Base técnica | GP-TECH-001 | Concretar contratos y base técnica conforme a la arquitectura acordada. Incluye GP-API-001, GP-DB-001 y GP-MOB-001 | Alta | GP-BASE-001, GP-REQ-001 | Subtareas según su evidencia. Alcance restante pendiente |
 | M1 · Identidad | GP-ID-001 | Definir e implementar registro, mayoría de edad y verificación universitaria; probar acceso permitido y rechazado según estados aprobados | Alta | GP-REQ-001, GP-TECH-001 | Propuesta |
 | M2 · Mapa | GP-GEO-001 | Descubrir Planes autorizados en Cusco; demostrar que mapa y respuestas públicas no exponen coordenadas privadas exactas | Alta | GP-ID-001, GP-PRIV-001 | Propuesta |
 | M3 · Planes | GP-PLAN-001 | Crear y consultar un Plan con campos, visibilidad y transiciones aprobadas; validar fechas, permisos y cupos que excluyen al creador | Alta | GP-ID-001, GP-GEO-001 | Propuesta |
