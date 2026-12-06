@@ -11,6 +11,7 @@ Baseline original: `main` en `96e7d2d` contenía el contador Flutter. GP-BASE-00
 | GP-DB-001 | Subtarea de GP-TECH-001 para habilitar PostgreSQL/PostGIS en Compose y conectar NestJS | Alta | GP-API-001 | [Consultar estado y evidencia](PROJECT_STATUS.md#gp-db-001) |
 | GP-MOB-001 | Subtarea de GP-TECH-001 para preparar navegación, configuración, cliente HTTP y tema en Flutter con prioridad Android | Alta | GP-BASE-001, ADR-0005. GP-API-001 para diagnóstico HTTP | [Consultar estado y evidencia](PROJECT_STATUS.md#gp-mob-001) |
 | GP-INT-001 | Subtarea de GP-TECH-001 para comprobar Flutter → NestJS → PostgreSQL/PostGIS desde Android | Alta | GP-API-001, GP-DB-001, GP-MOB-001 | [Consultar estado y evidencia](PROJECT_STATUS.md#gp-int-001) |
+| GP-DEV-001 | Subtarea de GP-TECH-001 para ejecutar CI reproducible de Flutter, backend y PostGIS | Alta | GP-INT-001 | [Consultar estado y evidencia](PROJECT_STATUS.md#gp-dev-001) |
 
 Criterios de aceptación de GP-BASE-001:
 
@@ -23,6 +24,8 @@ Criterios de aceptación de GP-BASE-001:
 GP-API-001 está **Done** tras la aceptación técnica y la integración de los PR #3 y #4. GP-TECH-001 y GP-REQ-001 mantienen su alcance.
 
 GP-DB-001 y GP-MOB-001 están **Done** tras la aceptación técnica y la integración de sus cierres en los PR #6 y #7, respectivamente.
+
+GP-INT-001 está **Done** tras la aceptación técnica y la integración del PR #8.
 
 Criterios de aceptación de GP-API-001:
 
@@ -53,6 +56,13 @@ Criterios de aceptación de GP-INT-001:
 - El diagnóstico se limita a desarrollo y pruebas. La ruta directa queda fuera de producción.
 - Pasan las pruebas móviles y de backend. Los comandos y capturas acreditan la ejecución.
 
+Criterios de aceptación de GP-DEV-001:
+
+- Los PR hacia `main` y los pushes a `main` activan los workflows Flutter y backend.
+- Desde los lockfiles pasan formato, análisis, pruebas y build debug de Flutter, y lint, tipos, formato y pruebas de NestJS.
+- La prueba de integración usa PostGIS real, un proyecto Compose temporal y el rol de aplicación. Los fallos de comandos hacen fallar los jobs.
+- GitHub Actions muestra resultados verificables. La propuesta de reglas de `main` queda documentada.
+
 ## Seguimiento posterior propuesto
 
 Estas filas orientan entregas futuras. Las subtareas autorizadas de GP-TECH-001 se registran arriba.
@@ -60,7 +70,7 @@ Estas filas orientan entregas futuras. Las subtareas autorizadas de GP-TECH-001 
 | Hito | ID propuesto | Objetivo y criterio de aceptación propuesto | Prioridad | Dependencias | Estado |
 |---|---|---|---|---|---|
 | M0 · Base técnica | GP-REQ-001 | Resolver las preguntas de requisitos y publicar una versión identificada del alcance, con decisiones y aceptación registradas | Alta | GP-BASE-001 | Propuesta |
-| M0 · Base técnica | GP-TECH-001 | Concretar contratos y base técnica conforme a la arquitectura acordada. Incluye GP-API-001, GP-DB-001, GP-MOB-001 y GP-INT-001 | Alta | GP-BASE-001, GP-REQ-001 | Subtareas según su evidencia. Alcance restante pendiente |
+| M0 · Base técnica | GP-TECH-001 | Concretar contratos y base técnica conforme a la arquitectura acordada. Incluye GP-API-001, GP-DB-001, GP-MOB-001, GP-INT-001 y GP-DEV-001 | Alta | GP-BASE-001, GP-REQ-001 | Subtareas según su evidencia. Alcance restante pendiente |
 | M1 · Identidad | GP-ID-001 | Definir e implementar registro, mayoría de edad y verificación universitaria; probar acceso permitido y rechazado según estados aprobados | Alta | GP-REQ-001, GP-TECH-001 | Propuesta |
 | M2 · Mapa | GP-GEO-001 | Descubrir Planes autorizados en Cusco; demostrar que mapa y respuestas públicas no exponen coordenadas privadas exactas | Alta | GP-ID-001, GP-PRIV-001 | Propuesta |
 | M3 · Planes | GP-PLAN-001 | Crear y consultar un Plan con campos, visibilidad y transiciones aprobadas; validar fechas, permisos y cupos que excluyen al creador | Alta | GP-ID-001, GP-GEO-001 | Propuesta |

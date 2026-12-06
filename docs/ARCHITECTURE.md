@@ -1,12 +1,12 @@
 # GoPlan — Arquitectura
 
-Historias: **GP-BASE-001**, **GP-API-001**, **GP-DB-001**, **GP-MOB-001** y **GP-INT-001** · Actualización: **2026-12-05**.
+Historias: **GP-BASE-001**, **GP-API-001**, **GP-DB-001**, **GP-MOB-001**, **GP-INT-001** y **GP-DEV-001** · Actualización: **2026-12-06**.
 
 ## Estado comprobado
 
 El proyecto Flutter de la raíz contiene el inicio de desarrollo de GoPlan. La resolución de paquetes se conserva en `pubspec.lock`. La evidencia de ejecución se registra en [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
-Flutter se conserva en la raíz según el [ADR-0001](adr/ADR-0001-flutter-en-raiz.md). GP-API-001, GP-DB-001, GP-MOB-001 y GP-INT-001 son subtareas de GP-TECH-001.
+Flutter se conserva en la raíz según el [ADR-0001](adr/ADR-0001-flutter-en-raiz.md). GP-API-001, GP-DB-001, GP-MOB-001, GP-INT-001 y GP-DEV-001 son subtareas de GP-TECH-001.
 
 ## Estructura y alcance
 
@@ -16,6 +16,7 @@ Flutter se conserva en la raíz según el [ADR-0001](adr/ADR-0001-flutter-en-rai
 | `docs/` | Requisitos, decisiones, arquitectura, seguimiento y ADR | Documentación de GP-BASE-001 |
 | `backend/` | Servicio REST NestJS 12 y TypeScript. Módulos de salud y base de datos | Base HTTP integrada en GP-API-001. Conexión a PostGIS en la entrega GP-DB-001 |
 | `infrastructure/` | Docker Compose, PostgreSQL/PostGIS, volumen persistente e inicialización | Entrega GP-DB-001 |
+| `.github/workflows/` | Calidad y pruebas en GitHub Actions | Entrega GP-DEV-001 |
 
 Cada componente tiene su configuración y ciclo de ejecución propios. El cliente Flutter consulta el contrato REST a través de Dio.
 
@@ -40,6 +41,12 @@ La preparación usa SQL versionado. La app gestiona conexiones y comprobaciones 
 ## Integración de componentes · GP-INT-001
 
 El diagnóstico Flutter distingue liveness y disponibilidad de PostGIS mediante `/health` y `/ready`. El cliente presenta resultados independientes y permite relanzar ambas consultas. La navegación registra `/diagnostico` en desarrollo y pruebas, con exclusión en builds release. NestJS conserva la conexión al puerto local de PostgreSQL. [ADR-0009](adr/ADR-0009-diagnostico-integracion-movil.md)
+
+## Integración continua · GP-DEV-001
+
+Los workflows Flutter y backend se ejecutan en runners hospedados Linux `ubuntu-24.04` al actualizar un PR hacia `main` o hacer push a `main`. Las acciones se fijan mediante SHA y reciben `contents: read`. Los jobs tienen límites de tiempo y resuelven dependencias a partir de `pubspec.lock` y `backend/package-lock.json`. La caché reduce descargas y la instalación conserva la verificación del lockfile.
+
+El job de backend levanta el Compose existente con un proyecto y un volumen dedicados a la ejecución. PostgreSQL queda en loopback y la prueba usa el rol `goplan_app` con una contraseña aleatoria efímera. Al terminar se retiran los recursos de la prueba. El APK debug y las salidas de compilación se generan en el espacio temporal de los jobs. [Comandos locales y propuesta para `main`](../README.md#integración-continua)
 
 ## Arquitectura base aceptada
 
@@ -67,8 +74,9 @@ El backend valida sus variables al arrancar. Los ejemplos versionados describen 
 2. GP-API-001 integrado. Base REST, configuración validada, salud y pruebas.
 3. GP-DB-001 integrado mediante los PR #5 y #6. Compose, PostGIS, evidencia de conexión y persistencia, y validación de entorno en producción.
 4. GP-MOB-001 integrado mediante el PR #7. Configuración, navegación y tema Flutter con pruebas, conservando la raíz.
-5. Revisar GP-INT-001 con la evidencia de Flutter, NestJS y PostGIS en conjunto.
-6. Entregar el flujo vertical de dos usuarios: crear Plan, solicitar, aprobar y coordinar; verificar cupos, privacidad y acceso al chat.
+5. GP-INT-001 integrado mediante el PR #8 con evidencia conjunta de Flutter, NestJS y PostGIS.
+6. Revisar GP-DEV-001 con las ejecuciones de Flutter y backend/PostGIS en GitHub Actions.
+7. Entregar el flujo vertical de dos usuarios: crear Plan, solicitar, aprobar y coordinar; verificar cupos, privacidad y acceso al chat.
 
 Cada PR adjunta los resultados ejecutados. Las comprobaciones Flutter incluyen `flutter analyze` y `flutter test`. La evidencia de app, backend e infraestructura se registra en [PROJECT_STATUS.md](PROJECT_STATUS.md).
 

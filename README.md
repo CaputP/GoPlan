@@ -92,6 +92,44 @@ flutter run -d <id-del-dispositivo> --dart-define=APP_ENV=development
 
 Consulta las capturas y los resultados ejecutados en [GP-INT-001](docs/PROJECT_STATUS.md#gp-int-001).
 
+## Integración continua
+
+GitHub Actions ejecuta **Flutter CI** y **Backend CI** en los PR hacia `main` y en los pushes a `main`. Los jobs **Flutter** y **Backend y PostGIS** aparecen en la pestaña **Checks** del PR. El APK debug se compila dentro del runner para verificar el build.
+
+### Reproducir las comprobaciones
+
+Desde la raíz, con Flutter 3.47.2, Dart 3.13.2 y el entorno Android configurado:
+
+```sh
+flutter pub get --enforce-lockfile
+dart format --output=none --set-exit-if-changed lib test
+flutter analyze --no-pub
+flutter test --no-pub
+flutter build apk --debug --no-pub
+```
+
+En `backend/`, con Node.js `24.18.0`:
+
+```sh
+npm ci
+npm run lint
+npm run typecheck
+npm run format:check
+npm test
+```
+
+Para la prueba de PostGIS real, inicia la base de pruebas y carga su configuración local como se indica en [Probar la integración en Android](#probar-la-integración-en-android). Desde `backend/`, después de compilar, ejecuta `node --env-file=.env.gp-int-001 --test test/database/postgis.test.cjs`. En CI se ejecuta `npm run test:database` sobre un proyecto Compose temporal con credenciales independientes por ejecución.
+
+### Propuesta de protección para `main`
+
+- Exigir un PR con al menos una aprobación de revisión técnica antes de integrar.
+- Exigir los jobs `Flutter` y `Backend y PostGIS` emitidos por GitHub Actions. Revalidar el PR con la base `main` actualizada.
+- Bloquear pushes directos, force-pushes y eliminación de `main`.
+
+La propuesta queda pendiente de aprobación administrativa. [Configuración de protección de ramas en GitHub](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)
+
+Consulta las ejecuciones y sus resultados en [GP-DEV-001](docs/PROJECT_STATUS.md#gp-dev-001).
+
 ## Documentación
 
 - [Reglas de ingeniería](AGENTS.md)
