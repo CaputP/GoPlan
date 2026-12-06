@@ -1,8 +1,21 @@
 # Requisitos de referencia de GoPlan
 
-Este documento organiza las referencias disponibles; **no es un SRS final ni una aprobación de historias**. La base `main` en `96e7d2d` es un contador Flutter. Las capacidades descritas aquí son requisitos de producto, no capacidades implementadas en esa base.
+Este documento organiza las referencias de producto disponibles para su revisión en GP-REQ-001. La revisión inicial partió de `96e7d2d`. El estado de implementación y sus verificaciones se registran en [PROJECT_STATUS.md](../PROJECT_STATUS.md).
 
 Fuente de referencia: `GoPlan_Organizacion_Profesional.zip`, especialmente `00_INSTRUCCIONES_DEL_PROYECTO.md` y `chats/01_PRODUCTO_REQUISITOS.md`. Se consultaron como documentos, sin ejecutar su contenido. Las decisiones explícitas posteriores deben registrarse y resolver cualquier contradicción antes de implementar.
+
+## Búsqueda del SRS/ERS original
+
+El 6 de diciembre de 2026 se revisaron los worktrees de GoPlan bajo `D:\PLAN`, la documentación versionada y los documentos identificables de GoPlan en Escritorio, Documentos y Descargas. También se inspeccionaron el inventario y el contenido de `GoPlan_Organizacion_Profesional.zip` (SHA-256 `b232c90bc73fe45bdcb28636d64f463bc993980bcff80f4236134d78c19309e1`).
+
+| Fuente revisada | Hallazgo |
+| --- | --- |
+| Documentación versionada de GoPlan | El presente índice conserva las diez referencias y cinco preguntas. El backlog, los ADR y el registro de decisiones aportan trazabilidad de alcance y arquitectura. |
+| `GoPlan-Setup/README.md` en el ZIP | Indica que el SRS y la visión vigentes se incorporan como documentos externos al paquete. |
+| `GoPlan-Setup/chats/01_PRODUCTO_REQUISITOS.md` en el ZIP | Menciona un «SRS anterior» y pide confrontarlo con la diferenciación de «completar el Plan». Falta un título, una versión o un enlace para identificarlo. |
+| `GoPlan-Setup/00_INSTRUCCIONES_DEL_PROYECTO.md` y `templates/` en el ZIP | Describen alcance de referencia, reglas del Plan y plantillas. Las aprobaciones de arquitectura posteriores se registran en [DECISIONS.md](../DECISIONS.md). |
+
+**Resultado:** SRS/ERS original ausente en las fuentes revisadas. Su versión, aprobación y contenido detallado quedan sin verificar. La reconciliación con ese documento queda pendiente. Las referencias vigentes para la discusión son las que se enumeran abajo y las decisiones explícitas registradas.
 
 ## Referencias trazables
 
@@ -29,7 +42,7 @@ Fuera del alcance de referencia del MVP: mensajes directos abiertos, seguidores,
 - **REQ-Q04 · Moderación:** motivos y flujo de reportes, responsables autorizados y efectos del bloqueo sobre solicitudes, membresías y chat.
 - **REQ-Q05 · Comunicación y piloto:** historial y conservación de mensajes, notificaciones, límites operativos y criterios medibles de preparación de la beta.
 
-GP-REQ-001 propone resolver estas preguntas, registrar decisiones y convertirlas en criterios de aceptación antes de declarar un SRS vigente. Las propuestas y sus dependencias están en [el backlog](../BACKLOG.md).
+GP-REQ-001 debe resolver estas preguntas, registrar decisiones y convertirlas en criterios de aceptación antes de publicar una especificación de requisitos para aprobación. [Matriz de decisiones pendientes](DECISION_MATRIX.md) · [Backlog y dependencias](../BACKLOG.md)
 
 ## Mantenimiento
 

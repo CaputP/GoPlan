@@ -2,6 +2,10 @@
 
 Última actualización del 6 de diciembre de 2026 en `CaputP/GoPlan`.
 
+## M0 · Base técnica
+
+Las entregas técnicas GP-BASE-001, GP-API-001, GP-DB-001, GP-MOB-001, GP-INT-001 y GP-DEV-001 están integradas y cerradas. **M0 sigue abierto** mientras GP-REQ-001 prepara requisitos para aprobación y GP-TECH-001 conserva sus contratos pendientes. M1 conserva las dependencias de [GP-ID-001](BACKLOG.md#seguimiento-posterior-propuesto).
+
 ## GP-BASE-001
 
 **Estado de la historia: Done.** Dirección técnica revisó ambos PR y aceptó el alcance documental en la solicitud de GP-API-001.
@@ -177,6 +181,17 @@ La base se recuperó en el mismo contenedor. NestJS y la app se mantuvieron en e
 
 ## GP-DEV-001
 
-**Estado: In Progress.** Subtarea de [GP-TECH-001](BACKLOG.md) basada en `03970c9`. Los workflows versionan las verificaciones de Flutter y del backend con PostGIS real. [Comandos locales y propuesta de protección de `main`](../README.md#integración-continua)
+**Estado: Done.** El [PR #9](https://github.com/CaputP/GoPlan/pull/9) integró GP-DEV-001 en `main` el 6 de diciembre de 2026 con el commit `099406e0023279ac131c2506aca25dcc0c5bffee`. Dirección técnica confirmó el cierre. Se verificaron ambos workflows del evento `push` sobre ese commit.
 
-Las conclusiones y los enlaces de GitHub Actions se registrarán tras la ejecución del PR.
+| Workflow y ejecución en `main` | Resultado observado |
+| --- | --- |
+| [Flutter CI · 47630378408](https://github.com/CaputP/GoPlan/actions/runs/47630378408) | `success`. El job `Flutter` (`146021308121`) aprobó la resolución desde el lockfile, el formato Dart, `flutter analyze`, `flutter test` y el build APK debug. |
+| [Backend CI · 47630378425](https://github.com/CaputP/GoPlan/actions/runs/47630378425) | `success`. El job `Backend y PostGIS` (`146021307977`) aprobó `npm ci`, lint, typecheck, formato, la suite del backend, la prueba real de PostGIS con el rol de aplicación y la limpieza del entorno de CI. |
+
+[Comandos locales y propuesta de protección de `main`](../README.md#integración-continua)
+
+## GP-REQ-001
+
+**Estado: In Progress.** La búsqueda local se completó en los worktrees de GoPlan, en las carpetas locales revisadas y en `GoPlan_Organizacion_Profesional.zip`. El paquete menciona un SRS anterior y pide adjuntar los documentos vigentes. La revisión no identificó un SRS/ERS original, una versión ni una constancia de aprobación. [Fuentes revisadas](requirements/README.md#búsqueda-del-srsers-original)
+
+La matriz conserva `REF-01` a `REF-10` y `REQ-Q01` a `REQ-Q05`. Quedan pendientes la aprobación, el alcance versionado y los criterios de aceptación. La revisión de M1 debe resolver registro, autenticación, verificación universitaria, criterio de edad y permisos de cuenta. [Matriz de decisiones](requirements/DECISION_MATRIX.md)

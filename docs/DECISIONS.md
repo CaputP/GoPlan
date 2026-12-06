@@ -33,6 +33,8 @@ Se conservan los requisitos e IDs existentes. Las reglas del paquete incluyen un
 
 La ratificación del stack no modifica alcance, requisitos ni Definition of Done. No se renumeran historias ni se marcan hitos como completados por aceptar estos ADR.
 
+En GP-REQ-001 se detectó que `REF-01` usa «mayores de 18 años» y `GP-ID-001` se refiere a «mayoría de edad». Dirección técnica debe precisar el límite de elegibilidad y la evidencia aceptada antes de convertir esa referencia en criterios de registro. La comparación con el SRS anterior queda pendiente de localizarlo. [Fuentes y matriz](requirements/README.md#búsqueda-del-srsers-original)
+
 ## Control de cambios
 
 Prioridad de fuentes declarada por el paquete: decisiones explícitas del usuario y SRS vigente → ADR/contratos aprobados → repositorio y pruebas → Figma → tablero. Si falta una fuente, registrar la ausencia. El paquete no contiene el SRS vigente.

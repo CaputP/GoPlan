@@ -1,6 +1,6 @@
 # GoPlan — Arquitectura
 
-Historias: **GP-BASE-001**, **GP-API-001**, **GP-DB-001**, **GP-MOB-001**, **GP-INT-001** y **GP-DEV-001** · Actualización: **2026-12-06**.
+Historias: **GP-BASE-001**, **GP-API-001**, **GP-DB-001**, **GP-MOB-001**, **GP-INT-001**, **GP-DEV-001** y **GP-REQ-001** · Actualización: **2026-12-06**.
 
 ## Estado comprobado
 
@@ -44,6 +44,8 @@ El diagnóstico Flutter distingue liveness y disponibilidad de PostGIS mediante 
 
 ## Integración continua · GP-DEV-001
 
+El [PR #9](https://github.com/CaputP/GoPlan/pull/9) integró CI en `main` con `099406e`. GitHub Actions verificó Flutter, el APK debug, el backend y la integración con PostGIS. [Evidencias de GP-DEV-001](PROJECT_STATUS.md#gp-dev-001)
+
 Los workflows Flutter y backend se ejecutan en runners hospedados Linux `ubuntu-24.04` al actualizar un PR hacia `main` o hacer push a `main`. Las acciones se fijan mediante SHA y reciben `contents: read`. Los jobs tienen límites de tiempo y resuelven dependencias a partir de `pubspec.lock` y `backend/package-lock.json`. La caché reduce descargas y la instalación conserva la verificación del lockfile.
 
 El job de backend levanta el Compose existente con un proyecto y un volumen dedicados a la ejecución. PostgreSQL queda en loopback y la prueba usa el rol `goplan_app` con una contraseña aleatoria efímera. Al terminar se retiran los recursos de la prueba. El APK debug y las salidas de compilación se generan en el espacio temporal de los jobs. [Comandos locales y propuesta para `main`](../README.md#integración-continua)
@@ -75,8 +77,11 @@ El backend valida sus variables al arrancar. Los ejemplos versionados describen 
 3. GP-DB-001 integrado mediante los PR #5 y #6. Compose, PostGIS, evidencia de conexión y persistencia, y validación de entorno en producción.
 4. GP-MOB-001 integrado mediante el PR #7. Configuración, navegación y tema Flutter con pruebas, conservando la raíz.
 5. GP-INT-001 integrado mediante el PR #8 con evidencia conjunta de Flutter, NestJS y PostGIS.
-6. Revisar GP-DEV-001 con las ejecuciones de Flutter y backend/PostGIS en GitHub Actions.
-7. Entregar el flujo vertical de dos usuarios: crear Plan, solicitar, aprobar y coordinar; verificar cupos, privacidad y acceso al chat.
+6. GP-DEV-001 integrado mediante el PR #9 con ambos workflows exitosos en `main`.
+7. Resolver GP-REQ-001 y el alcance de GP-TECH-001 necesario para GP-ID-001. Acordar migraciones formales antes de introducir tablas del producto. [Matriz de decisiones](requirements/DECISION_MATRIX.md#decisiones-para-iniciar-m1) · [ADR-0008](adr/ADR-0008-acceso-sql-y-bootstrap-postgis.md)
+8. Entregar el flujo vertical de dos usuarios: crear Plan, solicitar, aprobar y coordinar; verificar cupos, privacidad y acceso al chat.
+
+El cierre de las entregas técnicas deja M0 abierto mientras se revisa el alcance de producto en GP-REQ-001. Los ADR vigentes trazan el stack y el diagnóstico técnico. Las reglas de identidad y permisos del producto se acuerdan mediante requisitos y contratos revisados antes de implementar M1.
 
 Cada PR adjunta los resultados ejecutados. Las comprobaciones Flutter incluyen `flutter analyze` y `flutter test`. La evidencia de app, backend e infraestructura se registra en [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
