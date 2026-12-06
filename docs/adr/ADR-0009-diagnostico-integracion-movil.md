@@ -2,7 +2,7 @@
 
 - **Fecha:** 2026-12-05
 - **Historia:** GP-INT-001
-- **Estado:** Propuesto para revisión técnica
+- **Estado:** Aceptado el 6 de diciembre de 2026 por Dirección técnica tras revisar los PR #6, #7 y [#8](https://github.com/CaputP/GoPlan/pull/8).
 
 ## Contexto
 

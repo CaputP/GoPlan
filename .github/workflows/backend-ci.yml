@@ -1,0 +1,89 @@
+name: Backend CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend y PostGIS
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NODE_ENV: test
+      CI_COMPOSE_PROJECT: goplan-ci-${{ github.run_id }}-${{ github.run_attempt }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: backend
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Preparar Node.js 24.18.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.18.0"
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Analizar código
+        run: npm run lint
+
+      - name: Comprobar tipos
+        run: npm run typecheck
+
+      - name: Comprobar formato
+        run: npm run format:check
+
+      - name: Compilar y ejecutar pruebas
+        run: npm test
+
+      - name: Verificar PostGIS real con el rol de aplicación
+        working-directory: .
+        timeout-minutes: 5
+        run: |
+          ci_db_env="$RUNNER_TEMP/goplan-db-ci.env"
+          umask 077
+          POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+          GOPLAN_DB_PASSWORD="$(openssl rand -hex 24)"
+          printf '::add-mask::%s\n' "$POSTGRES_PASSWORD"
+          printf '::add-mask::%s\n' "$GOPLAN_DB_PASSWORD"
+          printf '%s\n' \
+            'POSTGRES_DB=goplan_ci' \
+            'POSTGRES_PORT=0' \
+            "POSTGRES_PASSWORD=$POSTGRES_PASSWORD" \
+            "GOPLAN_DB_PASSWORD=$GOPLAN_DB_PASSWORD" > "$ci_db_env"
+
+          compose=(docker compose --project-name "$CI_COMPOSE_PROJECT"
+            --env-file "$ci_db_env" -f infrastructure/compose.yaml)
+          "${compose[@]}" config --quiet
+          "${compose[@]}" up -d --wait --wait-timeout 120 db
+          binding="$("${compose[@]}" port db 5432)"
+          [[ "$binding" == 127.0.0.1:* ]]
+          export DB_HOST=127.0.0.1 DB_NAME=goplan_ci DB_USER=goplan_app
+          export DB_PORT="${binding##*:}" DB_PASSWORD="$GOPLAN_DB_PASSWORD"
+          npm --prefix backend run test:database
+
+      - name: Retirar únicamente el entorno de CI
+        if: ${{ always() }}
+        working-directory: .
+        timeout-minutes: 2
+        run: |
+          ci_db_env="$RUNNER_TEMP/goplan-db-ci.env"
+          if [[ -f "$ci_db_env" ]]; then
+            trap 'rm -f -- "$ci_db_env"' EXIT
+            docker compose --project-name "$CI_COMPOSE_PROJECT" \
+              --env-file "$ci_db_env" -f infrastructure/compose.yaml \
+              down --volumes --timeout 10
+          fi

@@ -12,6 +12,6 @@ Los ADR registran contexto, alternativas, decisión, consecuencias y evidencia. 
 | [ADR-0006](ADR-0006-docker-compose-local.md) | Docker Compose para el entorno local | Aceptado |
 | [ADR-0007](ADR-0007-websockets-fcm.md) | WebSockets para chat y FCM para notificaciones | Aceptado |
 | [ADR-0008](ADR-0008-acceso-sql-y-bootstrap-postgis.md) | Acceso SQL y habilitación de PostGIS | Aceptado para GP-DB-001 |
-| [ADR-0009](ADR-0009-diagnostico-integracion-movil.md) | Diagnóstico de integración móvil por entorno | Propuesto para GP-INT-001 |
+| [ADR-0009](ADR-0009-diagnostico-integracion-movil.md) | Diagnóstico de integración móvil por entorno | Aceptado para GP-INT-001 |
 
 Dirección técnica ratificó los ADR-0001 a ADR-0007 en la solicitud de correcciones de GP-BASE-001 del 1 de diciembre de 2026. El [registro de decisiones](../DECISIONS.md) recoge la ratificación. La implementación y su evidencia se registran por historia.

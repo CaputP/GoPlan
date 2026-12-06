@@ -1,6 +1,6 @@
 # GoPlan — Registro de decisiones
 
-Historia: **GP-BASE-001** · Actualización: **2026-12-01**.
+Actualización: **2026-12-06**.
 
 Dirección técnica (usuario) ratificó las decisiones base en la solicitud de correcciones de GP-BASE-001. Se registran como **aceptadas**, separando su aprobación arquitectónica del estado del código. La ratificación no acepta la historia, no acredita funcionalidades ni sustituye las validaciones posteriores.
 
@@ -14,6 +14,7 @@ Dirección técnica (usuario) ratificó las decisiones base en la solicitud de c
 | Acceso `pg` y SQL de preparación de PostGIS | Aceptada para GP-DB-001 tras revisión del PR #5 | [ADR-0008](adr/ADR-0008-acceso-sql-y-bootstrap-postgis.md); acordar migraciones formales antes de añadir tablas del producto |
 | Mapbox desacoplado mediante una capa de servicio | Aceptada por ratificación explícita del usuario | [ADR-0004](adr/ADR-0004-mapbox-capa-servicio.md); integración pendiente |
 | Flutter + Riverpod + go_router + Dio | Aceptada por ratificación explícita del usuario | [ADR-0005](adr/ADR-0005-flutter-riverpod-router-dio.md); la base Flutter existente no acredita los paquetes integrados |
+| Diagnóstico móvil de `/health` y `/ready` limitado por entorno | Aceptada para GP-INT-001 por Dirección técnica tras revisar los PR #6, #7 y #8 | [ADR-0009](adr/ADR-0009-diagnostico-integracion-movil.md); [evidencia de Android y PostGIS](PROJECT_STATUS.md#gp-int-001) |
 | Docker Compose para el entorno local | Aceptada por ratificación explícita del usuario | [ADR-0006](adr/ADR-0006-docker-compose-local.md); sin decisión implícita de hosting |
 | WebSockets para chat y Firebase Cloud Messaging para notificaciones | Aceptada por ratificación explícita del usuario | [ADR-0007](adr/ADR-0007-websockets-fcm.md); contratos y pruebas posteriores |
 | `backend/` e `infrastructure/` como ubicaciones futuras | Organización documentada en GP-BASE-001 | Sin generar componentes en esta historia; configuración independiente de Dart |

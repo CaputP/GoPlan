@@ -1,6 +1,6 @@
 # Estado de GoPlan
 
-Última verificación del 5 de diciembre de 2026 en `CaputP/GoPlan`.
+Última actualización del 6 de diciembre de 2026 en `CaputP/GoPlan`.
 
 ## GP-BASE-001
 
@@ -148,7 +148,7 @@ El SDK informó una advertencia por la versión del XML de herramientas Android.
 
 ## GP-INT-001
 
-**Estado: Review.** Subtarea de [GP-TECH-001](BACKLOG.md) en `feature/GP-INT-001-component-integration`, basada en `main` en `1f5cea1`, que contiene los cierres de GP-DB-001 y GP-MOB-001. El diagnóstico presenta resultados independientes para `GET /health` y `GET /ready`, permite reintentar ambos y se excluye de la navegación en producción y builds release. [ADR-0009](adr/ADR-0009-diagnostico-integracion-movil.md)
+**Estado: Done.** Dirección técnica aceptó GP-INT-001 y el [ADR-0009](adr/ADR-0009-diagnostico-integracion-movil.md). El [PR #8](https://github.com/CaputP/GoPlan/pull/8) integró `41955f2` en `main` el 6 de diciembre de 2026 mediante `03970c967cfad1d2d6b4c5da09b30251260d303c`. La subtarea de [GP-TECH-001](BACKLOG.md) conserva las pruebas, los comandos y las capturas de los tres estados de la integración móvil.
 
 ### Pruebas de componentes
 
@@ -174,3 +174,9 @@ Se instaló el APK con `adb -s emulator-5554 install --no-streaming -r -t build/
 | `docker compose … up -d --wait --no-recreate db` y **Reintentar** | `200` | `200` con `ready` y `database: up` | API y PostGIS disponibles. [Captura de recuperación](evidence/gp-int-001/android-recuperado.png) |
 
 La base se recuperó en el mismo contenedor. NestJS y la app se mantuvieron en ejecución durante los tres pasos. Después de comprobar la recuperación, el botón Atrás volvió al inicio. [Procedimiento reproducible](../README.md#probar-la-integración-en-android)
+
+## GP-DEV-001
+
+**Estado: In Progress.** Subtarea de [GP-TECH-001](BACKLOG.md) basada en `03970c9`. Los workflows versionan las verificaciones de Flutter y del backend con PostGIS real. [Comandos locales y propuesta de protección de `main`](../README.md#integración-continua)
+
+Las conclusiones y los enlaces de GitHub Actions se registrarán tras la ejecución del PR.
