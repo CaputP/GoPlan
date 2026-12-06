@@ -2,6 +2,10 @@
 
 Última actualización del 6 de diciembre de 2026 en `CaputP/GoPlan`.
 
+## M0 · Base técnica
+
+Las entregas técnicas GP-BASE-001, GP-API-001, GP-DB-001, GP-MOB-001, GP-INT-001 y GP-DEV-001 están integradas y cerradas. **M0 sigue abierto** mientras GP-REQ-001 prepara requisitos para aprobación y GP-TECH-001 conserva sus contratos pendientes. M1 conserva las dependencias de [GP-ID-001](BACKLOG.md#seguimiento-posterior-propuesto).
+
 ## GP-BASE-001
 
 **Estado de la historia: Done.** Dirección técnica revisó ambos PR y aceptó el alcance documental en la solicitud de GP-API-001.
@@ -177,6 +181,17 @@ La base se recuperó en el mismo contenedor. NestJS y la app se mantuvieron en e
 
 ## GP-DEV-001
 
-**Estado: In Progress.** Subtarea de [GP-TECH-001](BACKLOG.md) basada en `03970c9`. Los workflows versionan las verificaciones de Flutter y del backend con PostGIS real. [Comandos locales y propuesta de protección de `main`](../README.md#integración-continua)
+**Estado: Done.** El [PR #9](https://github.com/CaputP/GoPlan/pull/9) integró GP-DEV-001 en `main` el 6 de diciembre de 2026 con el commit `099406e0023279ac131c2506aca25dcc0c5bffee`. Dirección técnica confirmó el cierre. Se verificaron ambos workflows del evento `push` sobre ese commit.
 
-Las conclusiones y los enlaces de GitHub Actions se registrarán tras la ejecución del PR.
+| Workflow y ejecución en `main` | Resultado observado |
+| --- | --- |
+| [Flutter CI · 47630378408](https://github.com/CaputP/GoPlan/actions/runs/47630378408) | `success`. El job `Flutter` (`146021308121`) aprobó la resolución desde el lockfile, el formato Dart, `flutter analyze`, `flutter test` y el build APK debug. |
+| [Backend CI · 47630378425](https://github.com/CaputP/GoPlan/actions/runs/47630378425) | `success`. El job `Backend y PostGIS` (`146021307977`) aprobó `npm ci`, lint, typecheck, formato, la suite del backend, la prueba real de PostGIS con el rol de aplicación y la limpieza del entorno de CI. |
+
+[Comandos locales y propuesta de protección de `main`](../README.md#integración-continua)
+
+## GP-REQ-001
+
+**Estado: In Progress.** El [PR #10](https://github.com/CaputP/GoPlan/pull/10) incorpora `GP-SRS-001` v0.1, aportado por Dirección técnica como borrador para revisión documental con M1 detallado. Las decisiones `GP-DEC-010` a `GP-DEC-015` quedan registradas como ratificadas. El SRS anterior mencionado en el ZIP sigue sin localizarse en las fuentes revisadas. [SRS v0.1](requirements/SRS.md) · [Fuentes revisadas](requirements/README.md#búsqueda-del-srsers-original)
+
+La matriz conserva `REF-01` a `REF-10` y `REQ-Q01` a `REQ-Q05`. Siguen abiertos el catálogo universitario y la prueba de matrícula vigente, la modalidad y política de conservación de evidencias, los roles y permisos detallados, el diseño de sesiones, OAuth y migraciones, y la especificación de M2 a M7. GP-ID-001 conserva sus dependencias de GP-REQ-001 y GP-TECH-001. **M0 sigue abierto.** [Matriz de decisiones](requirements/DECISION_MATRIX.md) · [Registro de decisiones](DECISIONS.md#decisiones-de-identidad-ratificadas)

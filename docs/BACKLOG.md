@@ -27,6 +27,8 @@ GP-DB-001 y GP-MOB-001 están **Done** tras la aceptación técnica y la integra
 
 GP-INT-001 está **Done** tras la aceptación técnica y la integración del PR #8.
 
+GP-DEV-001 está **Done** tras integrar el PR #9 y verificar los dos workflows en `main`. M0 sigue abierto mientras se trabaja en GP-REQ-001 y los contratos pendientes de GP-TECH-001. [Estado y evidencias](PROJECT_STATUS.md#m0--base-técnica)
+
 Criterios de aceptación de GP-API-001:
 
 - `backend/` ejecutable de forma independiente, con NestJS 12, TypeScript y módulos raíz y salud.
@@ -69,9 +71,9 @@ Estas filas orientan entregas futuras. Las subtareas autorizadas de GP-TECH-001 
 
 | Hito | ID propuesto | Objetivo y criterio de aceptación propuesto | Prioridad | Dependencias | Estado |
 |---|---|---|---|---|---|
-| M0 · Base técnica | GP-REQ-001 | Resolver las preguntas de requisitos y publicar una versión identificada del alcance, con decisiones y aceptación registradas | Alta | GP-BASE-001 | Propuesta |
+| M0 · Base técnica | GP-REQ-001 | Resolver las preguntas de requisitos y publicar una versión identificada del alcance, con decisiones y aceptación registradas | Alta | GP-BASE-001 | In Progress. [SRS v0.1 en revisión](requirements/SRS.md) y [decisiones pendientes](requirements/DECISION_MATRIX.md). |
 | M0 · Base técnica | GP-TECH-001 | Concretar contratos y base técnica conforme a la arquitectura acordada. Incluye GP-API-001, GP-DB-001, GP-MOB-001, GP-INT-001 y GP-DEV-001 | Alta | GP-BASE-001, GP-REQ-001 | Subtareas según su evidencia. Alcance restante pendiente |
-| M1 · Identidad | GP-ID-001 | Definir e implementar registro, mayoría de edad y verificación universitaria; probar acceso permitido y rechazado según estados aprobados | Alta | GP-REQ-001, GP-TECH-001 | Propuesta |
+| M1 · Identidad | GP-ID-001 | Definir e implementar registro, acceso mediante Google, verificación universitaria y mayoría de edad. Probar permisos según estados aprobados. | Alta | GP-REQ-001, GP-TECH-001 | Propuesta. Diseño técnico y habilitación pendientes. |
 | M2 · Mapa | GP-GEO-001 | Descubrir Planes autorizados en Cusco; demostrar que mapa y respuestas públicas no exponen coordenadas privadas exactas | Alta | GP-ID-001, GP-PRIV-001 | Propuesta |
 | M3 · Planes | GP-PLAN-001 | Crear y consultar un Plan con campos, visibilidad y transiciones aprobadas; validar fechas, permisos y cupos que excluyen al creador | Alta | GP-ID-001, GP-GEO-001 | Propuesta |
 | M4 · Participación | GP-JOIN-001 | Separar solicitud de membresía y comprobar con dos usuarios solicitud, aprobación y rechazo; código privado sin admisión automática y sin sobrepasar cupos | Alta | GP-PLAN-001 | Propuesta |
@@ -81,5 +83,7 @@ Estas filas orientan entregas futuras. Las subtareas autorizadas de GP-TECH-001 
 | M7 · QA y beta | GP-QA-001 | Validar el recorrido completo de dos usuarios y sus casos negativos; documentar defectos, evidencia y decisión de preparación del piloto en Cusco | Alta | GP-GEO-001, GP-PLAN-001, GP-JOIN-001, GP-CHAT-001, GP-PRIV-001, GP-MOD-001 | Propuesta |
 
 M6 identifica un área de entrega, no una autorización para posponer privacidad: GP-PRIV-001 es una dependencia temprana de mapa y Planes. La secuencia se ajustará al resolver requisitos y contratos.
+
+La habilitación de GP-ID-001 conserva las dependencias `GP-REQ-001` y `GP-TECH-001`. El [SRS v0.1](requirements/SRS.md) registra el alcance detallado de identidad para revisión. Quedan pendientes las decisiones operativas, el diseño de sesiones y autorización y el mecanismo de migraciones. [Decisiones para iniciar M1](requirements/DECISION_MATRIX.md#decisiones-para-iniciar-m1)
 
 Estados de trabajo después de aprobar una propuesta: `Backlog → Ready → In Progress → Review → Testing → Done`. Para pasar a `Ready`, definir responsable, alcance pequeño, criterios verificables y dependencias resueltas. Para `Done`, enlazar evidencia reproducible y cumplir la definición de terminado vigente.
