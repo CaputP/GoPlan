@@ -6,14 +6,29 @@ import '../../core/network/api_client.dart';
 import '../../core/network/network_providers.dart';
 import '../../core/widgets/goplan_card.dart';
 
-final apiHealthProvider = FutureProvider.autoDispose<void>((ref) async {
+Future<Map<String, Object?>> _probe(Ref ref, String path) {
   final cancellation = CancelToken();
   ref.onDispose(cancellation.cancel);
-  final result = await ref
-      .watch(apiClientProvider)
-      .getJson('health', cancelToken: cancellation);
+  return ref.watch(apiClientProvider).getJson(path, cancelToken: cancellation);
+}
+
+final _apiHealthProvider = FutureProvider.autoDispose<void>((ref) async {
+  final result = await _probe(ref, 'health');
   if (result['status'] != 'ok' || result['service'] != 'goplan-api') {
     throw const ApiException(ApiFailure.invalidResponse);
+  }
+}, retry: (_, _) => null);
+
+final _postgisProvider = FutureProvider.autoDispose<bool>((ref) async {
+  try {
+    final result = await _probe(ref, 'ready');
+    if (result['status'] == 'ready' && result['database'] == 'up') return true;
+    throw const ApiException(ApiFailure.invalidResponse);
+  } on ApiException catch (error) {
+    if (error.failure == ApiFailure.http && error.statusCode == 503) {
+      return false;
+    }
+    rethrow;
   }
 }, retry: (_, _) => null);
 
@@ -30,17 +45,29 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
   @override
   Widget build(BuildContext context) {
     final config = ref.watch(appConfigProvider);
-    final health = _requested ? ref.watch(apiHealthProvider) : null;
-    final status =
+    final health = _requested ? ref.watch(_apiHealthProvider) : null;
+    final postgis = _requested ? ref.watch(_postgisProvider) : null;
+    final loading =
+        (health?.isLoading ?? false) || (postgis?.isLoading ?? false);
+    final healthStatus =
         health?.when(
           skipLoadingOnRefresh: false,
           data: (_) => 'API disponible.',
           error: (error, _) => error is ApiException
               ? error.message
               : 'No se pudo consultar la API.',
-          loading: () => 'Consultando la API…',
+          loading: () => 'Consultando /health…',
         ) ??
         'Comprueba que el servicio HTTP está disponible.';
+    final postgisStatus =
+        postgis?.when(
+          skipLoadingOnRefresh: false,
+          data: (available) =>
+              available ? 'PostGIS disponible.' : 'PostGIS no disponible.',
+          error: (_, _) => 'No se pudo comprobar PostGIS.',
+          loading: () => 'Consultando /ready…',
+        ) ??
+        'Comprueba la conexión de NestJS con PostGIS.';
 
     return Scaffold(
       appBar: AppBar(
@@ -55,22 +82,30 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
             child: ListView(
               padding: const EdgeInsets.all(24),
               children: [
+                Text('Entorno: ${config.environment.name}'),
+                const SizedBox(height: 16),
                 GoPlanCard(
                   icon: Icons.dns_outlined,
                   title: 'API de GoPlan',
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Entorno: ${config.environment.name}'),
-                      const SizedBox(height: 8),
-                      Semantics(liveRegion: true, child: Text(status)),
-                    ],
+                  child: Semantics(liveRegion: true, child: Text(healthStatus)),
+                ),
+                const SizedBox(height: 16),
+                GoPlanCard(
+                  icon: Icons.storage_outlined,
+                  title: 'Base de datos (PostGIS)',
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(postgisStatus),
                   ),
                 ),
                 const SizedBox(height: 20),
                 FilledButton(
-                  onPressed: health?.isLoading == true ? null : _checkHealth,
-                  child: const Text('Comprobar API'),
+                  onPressed: loading ? null : _checkServices,
+                  child: Text(
+                    _requested && !loading
+                        ? 'Reintentar'
+                        : 'Comprobar servicios',
+                  ),
                 ),
               ],
             ),
@@ -80,9 +115,10 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
     );
   }
 
-  void _checkHealth() {
+  void _checkServices() {
     if (_requested) {
-      ref.invalidate(apiHealthProvider);
+      ref.invalidate(_apiHealthProvider);
+      ref.invalidate(_postgisProvider);
     } else {
       setState(() => _requested = true);
     }

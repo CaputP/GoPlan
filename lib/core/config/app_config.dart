@@ -50,4 +50,8 @@ class AppConfig {
 
   final AppEnvironment environment;
   final Uri apiBaseUrl;
+
+  bool get diagnosticsEnabled =>
+      environment != AppEnvironment.production &&
+      !const bool.fromEnvironment('dart.vm.product');
 }

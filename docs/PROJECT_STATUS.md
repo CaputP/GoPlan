@@ -49,9 +49,9 @@ Comprobaciones ejecutadas el 1 de diciembre de 2026 en `backend/`, con Node.js `
 
 ## GP-DB-001
 
-**Estado: Review, cierre pendiente de integración.** El [PR #5](https://github.com/CaputP/GoPlan/pull/5) integró PostgreSQL/PostGIS y la conexión desde NestJS en `main` con el commit `0c055ab73061b0bcaa8e3e8aaca702e48d68adeb`. GP-DB-001 es una subtarea de [GP-TECH-001](BACKLOG.md).
+**Estado: Done.** Dirección técnica aceptó el cierre en `c64e1fe`. El [PR #5](https://github.com/CaputP/GoPlan/pull/5) integró PostgreSQL/PostGIS y la conexión desde NestJS en `0c055ab`. El [PR #6](https://github.com/CaputP/GoPlan/pull/6) integró la validación y las pruebas de cierre en `main` con `db68b3a`. GP-DB-001 es una subtarea de [GP-TECH-001](BACKLOG.md).
 
-Dirección técnica acepta el [ADR-0008](adr/ADR-0008-acceso-sql-y-bootstrap-postgis.md) para esta etapa. El mecanismo formal de migraciones debe acordarse antes de introducir tablas del producto. La rama `fix/GP-DB-001-production-db-config` contiene el ajuste de cierre: en producción se requiere el bloque completo `DB_*`, que sigue siendo opcional en desarrollo y pruebas. El ejemplo local usa el rol `goplan_app`.
+Dirección técnica aceptó el [ADR-0008](adr/ADR-0008-acceso-sql-y-bootstrap-postgis.md) para esta etapa. El mecanismo formal de migraciones debe acordarse antes de introducir tablas del producto. En producción se requiere el bloque completo `DB_*`. En desarrollo y pruebas se puede omitir todo el bloque. El ejemplo local usa el rol `goplan_app`.
 
 Validación del 5 de diciembre de 2026 en Windows con Node.js `24.18.0`, Docker Engine `29.6.2`, Docker Compose `v5.3.1` y `pg` `8.23.1`. La imagen fijada `postgis/postgis:18-3.7` ejecutó PostgreSQL `18.7` y PostGIS `3.7.0`. Se usó el proyecto Compose aislado `goplan-db-001-qa-20261205` con `127.0.0.1:55431` y un volumen dedicado.
 
@@ -123,11 +123,11 @@ Los resultados de esta tabla corresponden a la revisión inicial. El registro de
 
 ## GP-MOB-001
 
-**Estado: Review.** Subtarea de [GP-TECH-001](BACKLOG.md) en `feature/GP-MOB-001-mobile-foundation`, basada en `main` en `0c055ab`. La aplicación conserva Flutter en la raíz y aplica el [ADR-0005](adr/ADR-0005-flutter-riverpod-router-dio.md) con `flutter_riverpod` 3.5.0, `go_router` 18.1.5 y `dio` 5.11.1. `flutter_svg` 2.5.1 renderiza el SVG oficial. Flutter 3.47.2 y Dart 3.13.2 resolvieron el lockfile.
+**Estado: Done.** Dirección técnica aceptó `cc478b3` y el [PR #7](https://github.com/CaputP/GoPlan/pull/7) integró la base móvil y su evidencia en `main` con `1f5cea1`, después del cierre de GP-DB-001. GP-MOB-001 es una subtarea de [GP-TECH-001](BACKLOG.md). La aplicación conserva Flutter en la raíz y aplica el [ADR-0005](adr/ADR-0005-flutter-riverpod-router-dio.md) con `flutter_riverpod` 3.5.0, `go_router` 18.1.5 y `dio` 5.11.1. `flutter_svg` 2.5.1 renderiza el SVG oficial. Flutter 3.47.2 y Dart 3.13.2 resolvieron el lockfile.
 
 La pantalla inicial de desarrollo usa la paleta oscura y los estilos Inter verificados en [Foundations](https://www.figma.com/design/l1lrXdPijHe8V6vEz4CfFY?node-id=1-64), la tarjeta y el botón de [Components / Core](https://www.figma.com/design/l1lrXdPijHe8V6vEz4CfFY?node-id=2-2) y el isotipo oficial de [Brand / GoPlan](https://www.figma.com/design/l1lrXdPijHe8V6vEz4CfFY?node-id=11-27). Se incorporó el SVG exportado por Figma y se empaquetó [Inter](https://github.com/google/fonts/tree/main/ofl/inter) con [su licencia OFL](../assets/fonts/OFL-Inter.txt). El botón combina el morado y el fondo oscuro de la paleta para alcanzar una relación de contraste de 4,58:1 en su texto.
 
-La ruta `/diagnostico` usa Riverpod para consultar `GET /health` mediante Dio cuando se solicita. [Comandos de ejecución y contrato de entorno](../README.md#ejecutar-flutter)
+En GP-MOB-001 la ruta `/diagnostico` consultaba `GET /health` mediante Dio al solicitarlo. GP-INT-001 amplía su alcance. [Comandos de ejecución y contrato de entorno](../README.md#ejecutar-flutter)
 
 ### Verificación móvil
 
@@ -145,3 +145,32 @@ La ruta `/diagnostico` usa Riverpod para consultar `GET /health` mediante Dio cu
 En el primer arranque el emulador mostró un aviso de Pixel Launcher. Al cerrarlo se pudo comprobar la interfaz de GoPlan. Las capturas corresponden al APK final. [Inicio en Android](evidence/gp-mob-001/inicio-android.png) · [Diagnóstico con respuesta real](evidence/gp-mob-001/diagnostico-android.png)
 
 El SDK informó una advertencia por la versión del XML de herramientas Android. Java emitió una advertencia por el acceso nativo de Gradle. La validación en iOS queda pendiente en un entorno macOS con Xcode.
+
+## GP-INT-001
+
+**Estado: Review.** Subtarea de [GP-TECH-001](BACKLOG.md) en `feature/GP-INT-001-component-integration`, basada en `main` en `1f5cea1`, que contiene los cierres de GP-DB-001 y GP-MOB-001. El diagnóstico presenta resultados independientes para `GET /health` y `GET /ready`, permite reintentar ambos y se excluye de la navegación en producción y builds release. [ADR-0009](adr/ADR-0009-diagnostico-integracion-movil.md)
+
+### Pruebas de componentes
+
+| Comando | Resultado observado |
+| --- | --- |
+| `flutter analyze --no-pub` | Código 0. `No issues found!`. |
+| `flutter test --no-pub` | Código 0. **26 pruebas**. Las 7 de widgets cubren navegación en desarrollo y pruebas, ruta desconocida, exclusión de producción incluso por ruta directa, carga, respuestas independientes, `503`, reintento y error de conexión. |
+| `flutter build apk --debug --no-pub` | Código 0. Gradle completó `assembleDebug` en 110,9 s y generó `build/app/outputs/flutter-apk/app-debug.apk`. Emitió avisos del XML de SDK y de acceso nativo en Java. |
+| `npm ci` y `npm test` en `backend/` | Códigos 0. 204 paquetes instalados desde el lockfile. Compilación y **96 pruebas** aprobadas. |
+| `npm run lint`, `npm run typecheck`, `npm run format:check` | Códigos 0. |
+| `npm run test:database` y `node --env-file=<archivo-local> --test test/database/postgis.test.cjs` | **1 prueba de integración real** aprobada en cada ejecución. Verificó `/ready`, el rol `goplan_app` sin privilegios de superusuario y una consulta espacial con puntos ficticios. |
+
+### Integración real en Android
+
+El 5 de diciembre de 2026 se ejecutó PostgreSQL `18.7` con PostGIS `3.7.0` en el proyecto Compose aislado `goplan-int-001-qa-20261205`. Docker Engine `29.6.2` y Compose `v5.3.1` publicaron el puerto solo en `127.0.0.1:55434`. NestJS se inició con el bloque `DB_*` real del entorno local y escuchó en `127.0.0.1:31824`. El backend probado corresponde al mismo árbol de `backend/` que `main` en `1f5cea1`.
+
+Se instaló el APK con `adb -s emulator-5554 install --no-streaming -r -t build/app/outputs/flutter-apk/app-debug.apk` y se abrió en el AVD `Small_Phone`, Android 9 (API 28). El comando `adb -s emulator-5554 reverse tcp:3000 tcp:31824` conectó Flutter al backend anfitrión. Las capturas se obtuvieron con `adb shell screencap` y `adb pull`.
+
+| Paso ejecutado | `/health` | `/ready` | Resultado en Flutter |
+| --- | --- | --- | --- |
+| Base `healthy` y **Comprobar servicios** | `200` | `200` | API y PostGIS disponibles. [Captura inicial](evidence/gp-int-001/android-sano.png) |
+| `docker compose … stop db` y **Reintentar** | `200` | `503` con `not_ready` y `database: down` | API disponible. PostGIS no disponible. [Captura con la base detenida](evidence/gp-int-001/android-bd-detenida.png) |
+| `docker compose … up -d --wait --no-recreate db` y **Reintentar** | `200` | `200` con `ready` y `database: up` | API y PostGIS disponibles. [Captura de recuperación](evidence/gp-int-001/android-recuperado.png) |
+
+La base se recuperó en el mismo contenedor. NestJS y la app se mantuvieron en ejecución durante los tres pasos. Después de comprobar la recuperación, el botón Atrás volvió al inicio. [Procedimiento reproducible](../README.md#probar-la-integración-en-android)

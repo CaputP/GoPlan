@@ -4,9 +4,9 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../../core/widgets/goplan_card.dart';
 
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({required this.openDiagnostics, super.key});
+  const HomeScreen({this.openDiagnostics, super.key});
 
-  final VoidCallback openDiagnostics;
+  final VoidCallback? openDiagnostics;
 
   @override
   Widget build(BuildContext context) {
@@ -43,17 +43,19 @@ class HomeScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 44),
                 Text('Base móvil', style: theme.textTheme.headlineMedium),
-                const SizedBox(height: 20),
-                const GoPlanCard(
-                  icon: Icons.monitor_heart_outlined,
-                  title: 'Diagnóstico técnico',
-                  child: Text('Consulta el estado de la API de GoPlan.'),
-                ),
-                const SizedBox(height: 20),
-                FilledButton(
-                  onPressed: openDiagnostics,
-                  child: const Text('Abrir diagnóstico'),
-                ),
+                if (openDiagnostics != null) ...[
+                  const SizedBox(height: 20),
+                  const GoPlanCard(
+                    icon: Icons.monitor_heart_outlined,
+                    title: 'Diagnóstico técnico',
+                    child: Text('Consulta el estado de la API y de PostGIS.'),
+                  ),
+                  const SizedBox(height: 20),
+                  FilledButton(
+                    onPressed: openDiagnostics,
+                    child: const Text('Abrir diagnóstico'),
+                  ),
+                ],
               ],
             ),
           ),
