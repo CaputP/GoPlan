@@ -1,12 +1,12 @@
 # GoPlan — Arquitectura
 
-Historias: **GP-BASE-001**, **GP-API-001**, **GP-DB-001** y **GP-MOB-001** · Actualización: **2026-12-05**.
+Historias: **GP-BASE-001**, **GP-API-001**, **GP-DB-001**, **GP-MOB-001** y **GP-INT-001** · Actualización: **2026-12-05**.
 
 ## Estado comprobado
 
 El proyecto Flutter de la raíz contiene el inicio de desarrollo de GoPlan. La resolución de paquetes se conserva en `pubspec.lock`. La evidencia de ejecución se registra en [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
-Flutter se conserva en la raíz según el [ADR-0001](adr/ADR-0001-flutter-en-raiz.md). GP-API-001, GP-DB-001 y GP-MOB-001 son subtareas de GP-TECH-001.
+Flutter se conserva en la raíz según el [ADR-0001](adr/ADR-0001-flutter-en-raiz.md). GP-API-001, GP-DB-001, GP-MOB-001 y GP-INT-001 son subtareas de GP-TECH-001.
 
 ## Estructura y alcance
 
@@ -37,6 +37,10 @@ Docker Compose ejecuta PostgreSQL con PostGIS y un volumen con nombre. La public
 
 La preparación usa SQL versionado. La app gestiona conexiones y comprobaciones de disponibilidad. El esquema del producto y la herramienta para sus migraciones quedan pendientes de sus historias. [ADR-0008](adr/ADR-0008-acceso-sql-y-bootstrap-postgis.md)
 
+## Integración de componentes · GP-INT-001
+
+El diagnóstico Flutter distingue liveness y disponibilidad de PostGIS mediante `/health` y `/ready`. El cliente presenta resultados independientes y permite relanzar ambas consultas. La navegación registra `/diagnostico` en desarrollo y pruebas, con exclusión en builds release. NestJS conserva la conexión al puerto local de PostgreSQL. [ADR-0009](adr/ADR-0009-diagnostico-integracion-movil.md)
+
 ## Arquitectura base aceptada
 
 Dirección técnica estableció Flutter con Riverpod, go_router y Dio para la app, Mapbox detrás de una capa de servicio, NestJS con TypeScript como monolito modular, PostgreSQL con PostGIS, Docker Compose para desarrollo local, WebSockets para el chat del Plan y Firebase Cloud Messaging para notificaciones. El [índice de ADR](adr/README.md) registra las decisiones.
@@ -61,9 +65,10 @@ El backend valida sus variables al arrancar. Los ejemplos versionados describen 
 
 1. Acordar los requisitos y contratos de cada historia siguiendo los ADR aceptados.
 2. GP-API-001 integrado. Base REST, configuración validada, salud y pruebas.
-3. GP-DB-001 integrado mediante el PR #5. Compose, PostGIS y evidencia de conexión y persistencia.
-4. Revisar GP-MOB-001. Configuración, navegación y tema Flutter con pruebas, conservando la raíz.
-5. Entregar el flujo vertical de dos usuarios: crear Plan, solicitar, aprobar y coordinar; verificar cupos, privacidad y acceso al chat.
+3. GP-DB-001 integrado mediante los PR #5 y #6. Compose, PostGIS, evidencia de conexión y persistencia, y validación de entorno en producción.
+4. GP-MOB-001 integrado mediante el PR #7. Configuración, navegación y tema Flutter con pruebas, conservando la raíz.
+5. Revisar GP-INT-001 con la evidencia de Flutter, NestJS y PostGIS en conjunto.
+6. Entregar el flujo vertical de dos usuarios: crear Plan, solicitar, aprobar y coordinar; verificar cupos, privacidad y acceso al chat.
 
 Cada PR adjunta los resultados ejecutados. Las comprobaciones Flutter incluyen `flutter analyze` y `flutter test`. La evidencia de app, backend e infraestructura se registra en [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
