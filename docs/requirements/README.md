@@ -15,13 +15,17 @@ El 6 de diciembre de 2026 se revisaron los worktrees de GoPlan bajo `D:\PLAN`, l
 | `GoPlan-Setup/chats/01_PRODUCTO_REQUISITOS.md` en el ZIP | Menciona un «SRS anterior» y pide confrontarlo con la diferenciación de «completar el Plan». Falta un título, una versión o un enlace para identificarlo. |
 | `GoPlan-Setup/00_INSTRUCCIONES_DEL_PROYECTO.md` y `templates/` en el ZIP | Describen alcance de referencia, reglas del Plan y plantillas. Las aprobaciones de arquitectura posteriores se registran en [DECISIONS.md](../DECISIONS.md). |
 
-**Resultado:** SRS/ERS original ausente en las fuentes revisadas. Su versión, aprobación y contenido detallado quedan sin verificar. La reconciliación con ese documento queda pendiente. Las referencias vigentes para la discusión son las que se enumeran abajo y las decisiones explícitas registradas.
+**Resultado de la búsqueda:** SRS/ERS original ausente en las fuentes revisadas. Su versión, aprobación y contenido detallado quedan sin verificar. La reconciliación con ese documento queda pendiente.
+
+## SRS v0.1 para revisión
+
+Dirección técnica aportó `GP-SRS-001` v0.1 como línea base propuesta con detalle de M1. El borrador incorpora las decisiones de identidad ratificadas `GP-DEC-010` a `GP-DEC-015` y distingue los requisitos derivados y las propuestas pendientes. [SRS v0.1](SRS.md) · [Registro de decisiones](../DECISIONS.md#decisiones-de-identidad-ratificadas)
 
 ## Referencias trazables
 
 | ID de referencia | Regla o alcance | Trabajo propuesto relacionado |
 |---|---|---|
-| REF-01 | Aplicación social móvil GoPlan; piloto en Cusco para universitarios verificados mayores de 18 años, con identidad reconocible | GP-REQ-001, GP-ID-001 |
+| REF-01 | Aplicación social móvil GoPlan. Piloto en Cusco para universitarios verificados con identidad reconocible. La formulación del ZIP «mayores de 18 años» se precisó como 18 años cumplidos o más en GP-DEC-012. | GP-REQ-001, GP-ID-001 |
 | REF-02 | El Plan es la unidad central: actividad, categoría, fecha/hora, ubicación, cupos por cubrir, requisitos opcionales y estado | GP-PLAN-001 |
 | REF-03 | Descubrir Planes autorizados en un mapa; el objetivo es completar grupos para actividades presenciales | GP-GEO-001 |
 | REF-04 | Solicitar ingreso, recibir decisión del creador y registrar membresía separadamente de la solicitud | GP-JOIN-001 |
@@ -34,7 +38,7 @@ El 6 de diciembre de 2026 se revisaron los worktrees de GoPlan bajo `D:\PLAN`, l
 
 Fuera del alcance de referencia del MVP: mensajes directos abiertos, seguidores, stories, reels, gamificación, pagos y publicidad. Incorporarlos requiere una decisión documentada.
 
-## Decisiones por concretar
+## Preguntas de requisitos
 
 - **REQ-Q01 · Identidad:** método de verificación universitaria y de edad, datos mínimos, estados y tratamiento de cuentas rechazadas o suspendidas.
 - **REQ-Q02 · Plan:** catálogo de estados y transiciones, reglas temporales, cambios de cupos, cancelación, abandono y retirada de participantes.
@@ -42,7 +46,7 @@ Fuera del alcance de referencia del MVP: mensajes directos abiertos, seguidores,
 - **REQ-Q04 · Moderación:** motivos y flujo de reportes, responsables autorizados y efectos del bloqueo sobre solicitudes, membresías y chat.
 - **REQ-Q05 · Comunicación y piloto:** historial y conservación de mensajes, notificaciones, límites operativos y criterios medibles de preparación de la beta.
 
-GP-REQ-001 debe resolver estas preguntas, registrar decisiones y convertirlas en criterios de aceptación antes de publicar una especificación de requisitos para aprobación. [Matriz de decisiones pendientes](DECISION_MATRIX.md) · [Backlog y dependencias](../BACKLOG.md)
+GP-REQ-001 mantiene estas preguntas como identificadores de trazabilidad. La matriz registra qué aspectos resolvieron las decisiones de identidad y cuáles requieren aprobación. [Matriz de decisiones](DECISION_MATRIX.md) · [Backlog y dependencias](../BACKLOG.md)
 
 ## Mantenimiento
 

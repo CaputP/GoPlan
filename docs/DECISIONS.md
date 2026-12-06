@@ -29,14 +29,41 @@ La aceptación se limita a las decisiones enumeradas. Versiones, contratos API, 
 
 ## Reglas de producto y trazabilidad
 
-Se conservan los requisitos e IDs existentes. Las reglas del paquete incluyen universitarios verificados mayores de 18 años, privacidad de ubicaciones, códigos sin aprobación automática, solicitudes separadas de membresías y cupos que **excluyen al creador**. El contador Flutter no acredita su cumplimiento. Cualquier contrato previo incompatible requiere reconciliación explícita antes de reutilizarlo.
+Se conservan los requisitos e IDs existentes. El paquete incluye reglas sobre privacidad de ubicaciones, códigos sin admisión automática, solicitudes separadas de membresías y cupos que **excluyen al creador**. El estado de implementación y su evidencia se registran en [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 La ratificación del stack no modifica alcance, requisitos ni Definition of Done. No se renumeran historias ni se marcan hitos como completados por aceptar estos ADR.
 
-En GP-REQ-001 se detectó que `REF-01` usa «mayores de 18 años» y `GP-ID-001` se refiere a «mayoría de edad». Dirección técnica debe precisar el límite de elegibilidad y la evidencia aceptada antes de convertir esa referencia en criterios de registro. La comparación con el SRS anterior queda pendiente de localizarlo. [Fuentes y matriz](requirements/README.md#búsqueda-del-srsers-original)
+La referencia histórica `REF-01` recogía «mayores de 18 años» y `GP-ID-001` se refería a «mayoría de edad». `GP-DEC-012` fija el límite en **18 años cumplidos**. La modalidad y la evidencia admisible de revisión manual siguen pendientes. La comparación con el SRS anterior depende de localizarlo. [Fuentes y matriz](requirements/README.md#búsqueda-del-srsers-original)
+
+## Decisiones de identidad ratificadas
+
+Las seis decisiones y las reglas complementarias del §3 de **GP-SRS-001 v0.1**, del 6 de diciembre de 2026, constan como aprobadas por Dirección técnica. El SRS conserva su estado de **borrador para revisión**. Los requisitos derivados, el modelo lógico y las propuestas técnicas siguen sujetos a esa revisión. [SRS v0.1](requirements/SRS.md#3-decisiones-de-identidad-ratificadas)
+
+| ID | Decisión aprobada — texto de §3 |
+|---|---|
+| GP-DEC-010 | Verificación universitaria híbrida: correo institucional como método principal y revisión manual como alternativa. |
+| GP-DEC-011 | Nombres y apellidos, correo electrónico, fotografía, universidad, carrera y fecha de nacimiento obligatorios; semestre y biografía opcionales. |
+| GP-DEC-012 | Mayoría de edad comprobada manualmente por administrador autorizado; mínimo 18 años cumplidos. |
+| GP-DEC-013 | Autenticación exclusiva mediante Google Sign-In en el MVP; admite cuenta institucional o personal, con verificación universitaria separada. Sin contraseña propia de GoPlan. |
+| GP-DEC-014 | Estados de cuenta separados de verificaciones. Exploración limitada para usuarios pendientes; sin acceso social pleno hasta verificar universidad y edad. |
+| GP-DEC-015 | Renovación de verificación universitaria cada seis meses; no renovación periódica de edad salvo inconsistencias justificadas. |
+
+Reglas complementarias aprobadas en el mismo §3, sin asignar nuevos IDs: mapa previo sin identidades de participantes ni coordenadas exactas; avisos 30 y 7 días antes del vencimiento; cuenta conservada al vencer la verificación, con permisos sociales restringidos; rechazo con motivo y nueva presentación; revisión por personal autorizado y acciones auditables; eliminación de evidencias personales tras revisión salvo necesidad justificada y documentada. La modalidad exacta de revisión manual y sus plazos de conservación deben concretarse antes de recopilar documentos.
+
+La convención del SRS distingue **A** (decisión aprobada), **D** (requisito derivado sujeto a revisión) y **P** (propuesta o cuestión pendiente). Los identificadores propuestos RF-ID y RNF-ID complementan la trazabilidad con las referencias y las historias existentes.
+
+### Pendientes y ambigüedades conservados
+
+- **REQ-Q01:** catálogo de universidades y dominios; distinguir estudiantes activos de egresados o personal; pruebas de matrícula y modalidad manual de verificación. Google Sign-In no acredita por sí solo edad ni condición universitaria.
+- **REQ-Q01/03 y REQ-Q03/04:** evidencia admisible, correspondencia con titular, visibilidad de nombre/foto, retención, excepciones, eliminación, roles de revisión, auditoría y apelación. La revisión presencial sin copia es una recomendación del borrador, no una decisión aceptada.
+- **REQ-Q02/03.** RF-ID-014 restringe el chat para cuentas con verificación vencida y RF-ID-015 trata las nuevas operaciones. El §6 deja abiertos los efectos sobre membresías, Planes propios y conexiones WebSocket existentes. Los contratos deben precisar la aplicación de la restricción aprobada a esas situaciones.
+- **REQ-Q01/03:** el mapa reducido para cuentas pendientes está aprobado; el acceso de rechazadas o vencidas, y la denegación de exploración a menores confirmados o perfiles incompletos, siguen como pendientes/propuestas de §6. No se infiere un permiso por omisión.
+- **REQ-Q04/05 y GP-TECH-001:** moderación y comunicación detalladas, ADR de migraciones formales, sesiones y contratos de autorización siguen pendientes. Se mantiene la condición de ADR-0008: acordar migraciones antes de tablas de producto. No se habilita implementación de identidad ni se aprueban ADR nuevos mediante este registro.
+
+La especificación de M2 a M7 sigue pendiente en GP-REQ-001. Si aparece el SRS original, se deben reconciliar las fuentes, los IDs y sus diferencias. [Matriz de decisiones](requirements/DECISION_MATRIX.md)
 
 ## Control de cambios
 
-Prioridad de fuentes declarada por el paquete: decisiones explícitas del usuario y SRS vigente → ADR/contratos aprobados → repositorio y pruebas → Figma → tablero. Si falta una fuente, registrar la ausencia. El paquete no contiene el SRS vigente.
+Prioridad de fuentes declarada por el paquete: decisiones explícitas del usuario y SRS vigente → ADR/contratos aprobados → repositorio y pruebas → Figma → tablero. Si falta una fuente, registrar la ausencia. El paquete original no contiene el SRS vigente; el SRS 0.1 aportado posteriormente conserva el estado de borrador y la aprobación específica de identidad descritos arriba.
 
 Cada cambio posterior de stack, alcance o seguridad deberá registrar contexto, alternativas, consecuencias, migración y evidencia. Un ADR que sustituya una decisión aceptada debe enlazarla y actualizar su estado. Las pruebas y la aceptación de historias se registran por separado, con resultados verificables.
