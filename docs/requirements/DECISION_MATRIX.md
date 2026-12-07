@@ -1,6 +1,6 @@
 # Matriz de decisiones y pendientes de GoPlan
 
-**GP-REQ-001 · 6 de diciembre de 2026 · Consolidación documental para revisión.** Fuente: [GP-SRS-001 v0.1](SRS.md), en particular §§3, 6, 8 y 9. El SRS es un borrador con decisiones de identidad ratificadas; su incorporación no aprueba por extensión todos los requisitos derivados ni acredita implementación. [Referencias y búsqueda del SRS/ERS](README.md) · [Backlog](../BACKLOG.md)
+**GP-REQ-001 · 7 de diciembre de 2026 · Consolidación documental para revisión.** El SRS v0.1 conserva las decisiones de identidad de sus §§3, 6, 8 y 9. D03–D07 completan el material de diseño para revisión y los ADR-0010/0011 registran decisiones técnicas de alcance acotado. [SRS v0.1](SRS.md) · [Paquete M1](../design/m1/README.md) · [Backlog](../BACKLOG.md)
 
 **A** identifica decisiones de producto ratificadas por el usuario; **D**, requisitos derivados sujetos a revisión; **P**, propuestas o cuestiones pendientes. Los IDs REF y REQ-Q se conservan. Los RF-ID y RNF-ID propuestos en el SRS son trazabilidad adicional, no sustituciones.
 
@@ -25,7 +25,14 @@ Reglas complementarias **A**, también ratificadas en SRS §3:
 - Revisión por personal autorizado y acciones auditables.
 - Eliminar evidencias personales tras revisión salvo necesidad justificada y documentada. Modalidad exacta y plazos de conservación pendientes antes de recopilar documentos.
 
-La elección de Google no selecciona un proveedor o mecanismo de sesiones propias de GoPlan. Tampoco acredita edad, matrícula vigente ni carrera. Roles concretos, evidencias, flujos de revisión y detalle de permisos siguen sujetos a los pendientes indicados abajo.
+Google Sign-In identifica la cuenta de acceso. La universidad y la edad tienen verificaciones separadas. El usuario declara su carrera en el perfil. Los roles, las evidencias, los flujos de revisión y el detalle de permisos siguen pendientes. [SRS v0.1](SRS.md#4-actores-y-datos)
+
+## Decisiones técnicas de M1 ratificadas (A)
+
+| Decisión | Alcance ratificado | Derivados y pendientes |
+| --- | --- | --- |
+| [ADR-0010](../adr/ADR-0010-migraciones-formales.md) | `node-pg-migrate`, SQL versionado y rol migrador separado del de ejecución. | Compatibilidad, diseño y autorización independiente de GP-DB-002 en G1. |
+| [ADR-0011](../adr/ADR-0011-sesiones-opacas.md) | Sesiones propias opacas y revocables en PostgreSQL, con 24 h de inactividad y 7 días absolutos. | Sin refresh propio es D. Siguen en revisión el contrato de sesión, el almacenamiento, la concurrencia y OAuth. |
 
 ## Trazabilidad de las referencias
 
@@ -46,7 +53,7 @@ La elección de Google no selecciona un proveedor o mecanismo de sesiones propia
 
 | Pregunta existente | Base de referencia y decisiones ratificadas (A) | Pendientes (P) y derivados por revisar (D) |
 | --- | --- | --- |
-| REQ-Q01 · Identidad | GP-DEC-010 a GP-DEC-015: métodos de acceso/verificación, campos, umbral, separación de estados y renovación. | P: catálogo real, dominios, estudiantes/egresados/personal y prueba de matrícula; modalidad y evidencias de revisión. D/P: identificación estable, sesiones y recuperación según contratos revisados. |
+| REQ-Q01 · Identidad | GP-DEC-010 a GP-DEC-015 fijan acceso, verificación, campos, umbral, separación de estados y renovación. ADR-0011 fija el mecanismo y los límites de sesión. | P: catálogo real, dominios, estudiantes/egresados/personal, prueba de matrícula, Workspace, modalidad y evidencias. D/P: identificación estable, diseño del contrato de sesión y recuperación. |
 | REQ-Q02 · Plan | Conservar las referencias REF-02, REF-04 y REF-05. La restricción social al vencer la verificación universitaria está ratificada. | P: ciclo de Plan, plazos, cambios de cupo, abandono, retirada y efectos sobre Planes y membresías anteriores. |
 | REQ-Q03 · Privacidad | Mapa previo sin identidades ni coordenadas exactas; eliminación de evidencias tras revisión salvo excepción justificada. | P: visibilidad exacta, documentos admisibles, correspondencia con titular, modalidad, conservación/eliminación y excepciones; precisión espacial, código y consentimiento. D: controles técnicos de protección sujetos a revisión. |
 | REQ-Q04 · Moderación | Revisión autorizada y auditable; rechazo motivado y nueva presentación. | P: roles, autenticación de revisores, auditoría detallada, apelación, derechos y efectos de suspensión. Modelo y matriz de SRS §6 siguen propuestos, sin aprobar todos sus permisos por extensión. |
@@ -59,13 +66,13 @@ GP-ID-001 conserva sus dependencias **GP-REQ-001 y GP-TECH-001**. Las decisiones
 | Área de M1 | Derivado (D) o pendiente (P) | Escenarios especificados para revisión, aún no ejecutados |
 | --- | --- | --- |
 | Registro y perfil | P: elegibilidad concreta del catálogo y visibilidad. D: identidad Google estable, prevención de duplicados y no fusión automática por correo (RF-ID-002); no elegir todavía esquema SQL. | Campos obligatorios ausentes, opcionales omitidos, identidad repetida o universidad fuera del catálogo por acordar. |
-| Autenticación | Google exclusivo es A. D/P: validación de tokens, sesiones GoPlan, duración, almacenamiento, revocación, recuperación y configuración OAuth; no se elige proveedor de sesión. | Token válido, inválido, expirado o de otro cliente; sesión revocada conforme al contrato que se apruebe. |
-| Verificación universitaria | Vía híbrida y renovación semestral son A. P: dominios, matrícula activa, modalidad manual y evidencias; comprobar un dominio no prueba por sí solo ser estudiante vigente. | Correo institucional o personal, dominio mixto, prueba rechazada, nueva presentación y vencimiento; avisos 30/7 según reglas ratificadas. |
+| Autenticación | Google exclusivo y el alcance de ADR-0011 son A. D/P: contrato de validación de tokens, ausencia de refresh propio, almacenamiento, detalle de revocación, recuperación y configuración OAuth. | Token válido, inválido, expirado o de otro cliente y sesión revocada conforme al contrato que se apruebe. |
+| Verificación universitaria | Vía híbrida y renovación cada seis meses son A. Quedan abiertos dominios, matrícula activa, Workspace adicional (P), límites OTP, cálculo de calendario, ventana de renovación, modalidad manual y evidencias. | Correo institucional o personal, dominio mixto, prueba rechazada, nueva presentación, vencimiento y avisos a 30 y 7 días. |
 | Edad y evidencias | Umbral de 18 cumplidos y revisión manual autorizada son A. P: documentos/método admisibles, correspondencia con titular, operación temporal y política de conservación antes de datos reales. La revisión presencial sin copia de SRS §8 es propuesta, no selección. | Día anterior a cumplir 18, día exacto y evidencia insuficiente. Declaración de fecha o acceso Google no bastan para marcar edad verificada. |
 | Permisos de cuenta | Separación de verificaciones y restricción social son A. D/P: modelo lógico y transiciones de §6, roles administrativos y matriz por operación. P: exploración de rechazados/vencidos/incompletos o menores confirmados, y efectos sobre membresías/Planes/WebSockets existentes. | Aprobar solo una verificación; acceso ajeno, autoaprobación, cuenta vencida o suspendida; contrastar cada permiso con el diseño aprobado. |
 
-El alcance de GP-TECH-001 que habilita identidad incluye acordar contratos de sesión y autorización en servidor. Antes de crear tablas de cuentas o verificaciones se debe aprobar el mecanismo formal de migraciones previsto en [ADR-0008](../adr/ADR-0008-acceso-sql-y-bootstrap-postgis.md). Los requisitos técnicos de SRS §7 son D/P para revisión de diseño; esta matriz no convierte sus valores, proveedores o mecanismos en decisiones A.
+GP-TECH-001 debe concretar contratos de sesión y autorización en servidor. ADR-0010 registra el mecanismo formal requerido por ADR-0008. Antes de introducir tablas de producto se requiere completar GP-DB-002 y aprobar G2. Los requisitos técnicos de SRS §7, el modelo y los valores candidatos siguen en revisión. [ADR-0010](../adr/ADR-0010-migraciones-formales.md) · [Puertas de aprobación](../design/m1/IMPLEMENTATION_BACKLOG.md#4-puertas-de-aprobación)
 
-Según SRS §§8–9, siguen pendientes el SDD de M1, los ADR y contratos, los detalles de M2–M7 y la autorización expresa de una eventual habilitación parcial de M1 mediante alcance versionado. La priorización, las historias y sus dependencias se mantienen en el [backlog](../BACKLOG.md#seguimiento-posterior-propuesto). La consolidación de identidad no cierra GP-REQ-001, GP-TECH-001 ni M0/M1.
+El diseño M1 y los contratos candidatos de D03–D07 siguen en revisión. La habilitación parcial de M1 requiere autorización expresa con alcance versionado y contratos aceptados. La especificación de M2–M7 y GP-REQ-001, GP-TECH-001, M0 y M1 siguen abiertos. [Backlog](../BACKLOG.md#seguimiento-posterior-propuesto) · [Diseño M1](../design/m1/README.md)
 
 Validar inicialmente con datos ficticios. La operación real requiere resolver elegibilidad, tratamiento de evidencias, roles y configuración Google según los pendientes del SRS. Registrar fuente, versión, aprobación y evidencia de cada entrega. GP-SRS-001 v0.1 es una nueva línea base propuesta; si se recupera el SRS anterior, deberán reconciliarse IDs y diferencias.

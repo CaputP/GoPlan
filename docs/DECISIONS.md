@@ -1,6 +1,6 @@
 # GoPlan — Registro de decisiones
 
-Actualización: **2026-12-06**.
+Actualización: **2026-12-07**.
 
 Dirección técnica (usuario) ratificó las decisiones base en la solicitud de correcciones de GP-BASE-001. Se registran como **aceptadas**, separando su aprobación arquitectónica del estado del código. La ratificación no acepta la historia, no acredita funcionalidades ni sustituye las validaciones posteriores.
 
@@ -58,9 +58,26 @@ La convención del SRS distingue **A** (decisión aprobada), **D** (requisito de
 - **REQ-Q01/03 y REQ-Q03/04:** evidencia admisible, correspondencia con titular, visibilidad de nombre/foto, retención, excepciones, eliminación, roles de revisión, auditoría y apelación. La revisión presencial sin copia es una recomendación del borrador, no una decisión aceptada.
 - **REQ-Q02/03.** RF-ID-014 restringe el chat para cuentas con verificación vencida y RF-ID-015 trata las nuevas operaciones. El §6 deja abiertos los efectos sobre membresías, Planes propios y conexiones WebSocket existentes. Los contratos deben precisar la aplicación de la restricción aprobada a esas situaciones.
 - **REQ-Q01/03:** el mapa reducido para cuentas pendientes está aprobado; el acceso de rechazadas o vencidas, y la denegación de exploración a menores confirmados o perfiles incompletos, siguen como pendientes/propuestas de §6. No se infiere un permiso por omisión.
-- **REQ-Q04/05 y GP-TECH-001:** moderación y comunicación detalladas, ADR de migraciones formales, sesiones y contratos de autorización siguen pendientes. Se mantiene la condición de ADR-0008: acordar migraciones antes de tablas de producto. No se habilita implementación de identidad ni se aprueban ADR nuevos mediante este registro.
+- **REQ-Q04/05 y GP-TECH-001.** Quedan pendientes la moderación y la comunicación detalladas y los contratos de sesión y autorización. La implementación de migraciones y el inicio de identidad requieren las autorizaciones G1 y G2. [Backlog de M1](design/m1/IMPLEMENTATION_BACKLOG.md#4-puertas-de-aprobación)
 
 La especificación de M2 a M7 sigue pendiente en GP-REQ-001. Si aparece el SRS original, se deben reconciliar las fuentes, los IDs y sus diferencias. [Matriz de decisiones](requirements/DECISION_MATRIX.md)
+
+## Ratificaciones técnicas de M1
+
+Dirección técnica aportó en el paquete M1 v0.1 el registro de estas ratificaciones. El 7 de diciembre de 2026 corresponde a la preparación del registro. La fecha exacta de la conversación queda sin verificar. [Procedencia](design/m1/README.md#procedencia)
+
+| ADR | Decisión aceptada | Pendiente de revisión o autorización |
+| --- | --- | --- |
+| [ADR-0010](adr/ADR-0010-migraciones-formales.md) | `node-pg-migrate`, SQL versionado y rol de migración separado del rol de ejecución. | Compatibilidad, privilegios concretos, despliegue y recuperación. G1 requiere autorización separada de GP-DB-002 con alcance técnico sin tablas de negocio. |
+| [ADR-0011](adr/ADR-0011-sesiones-opacas.md) | Sesiones propias opacas y revocables en PostgreSQL, con 24 h de inactividad y 7 días de vigencia absoluta. | Contrato de sesión, revocación y concurrencia concretas. La ausencia de refresh propio es una derivación D que requiere revisión. |
+
+### Reconciliaciones y puntos abiertos del paquete
+
+- D03 aún presentaba como propuestas las decisiones de migración y sesión. La edición las alinea con los ADR aceptados y conserva los detalles derivados para revisión.
+- D05 clasificaba como A la ausencia de refresh propio y D04 la incluía entre las ratificaciones. La clasificación D se alinea con D06 §14. Workspace es una ruta adicional P en D05 frente al inventario inicial de D03. [Contratos candidatos](design/m1/API_CONTRACTS.md) · [Plan de pruebas](design/m1/TEST_PLAN.md)
+- La renovación universitaria cada seis meses se mantiene ratificada. Las reglas de cálculo de calendario y la ventana de renovación, los límites de OTP, los roles de revisión, la evidencia admisible y el flujo de foto requieren aprobación específica.
+- El diseño de correo carece de outbox persistente. La recuperación duradera y las garantías de entrega requieren una decisión. Una cola administrativa solo permite revisar la operación con datos sintéticos mientras falten modalidad, titularidad, privilegios, retención y eliminación para evidencias reales. [Diseño de datos](design/m1/DATA_MODEL.md) · [Pendientes de D07](design/m1/IMPLEMENTATION_BACKLOG.md#6-contradicciones-y-decisiones-pendientes-de-consolidación)
+- D07 sitúa GP-ID-005 antes de GP-ID-006 y GP-ID-007, que aportan la revisión manual y la ejecución de avisos. Antes de autorizar G2 debe acordarse qué casos pueden acreditarse con el incremento de GP-ID-005. La secuencia y las dependencias de D07 se conservan. [Backlog de M1](design/m1/IMPLEMENTATION_BACKLOG.md#2-secuencia-y-dependencias)
 
 ## Control de cambios
 

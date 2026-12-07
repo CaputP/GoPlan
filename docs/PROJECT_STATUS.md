@@ -1,6 +1,6 @@
 # Estado de GoPlan
 
-Última actualización del 6 de diciembre de 2026 en `CaputP/GoPlan`.
+Última actualización del 7 de diciembre de 2026 en `CaputP/GoPlan`.
 
 ## M0 · Base técnica
 
@@ -192,6 +192,8 @@ La base se recuperó en el mismo contenedor. NestJS y la app se mantuvieron en e
 
 ## GP-REQ-001
 
-**Estado: In Progress.** El [PR #10](https://github.com/CaputP/GoPlan/pull/10) incorpora `GP-SRS-001` v0.1, aportado por Dirección técnica como borrador para revisión documental con M1 detallado. Las decisiones `GP-DEC-010` a `GP-DEC-015` quedan registradas como ratificadas. El SRS anterior mencionado en el ZIP sigue sin localizarse en las fuentes revisadas. [SRS v0.1](requirements/SRS.md) · [Fuentes revisadas](requirements/README.md#búsqueda-del-srsers-original)
+**Estado: In Progress.** El PR #10 integró `GP-SRS-001` v0.1 el 6 de diciembre de 2026 en `e7031ad7c3b8255906d428a87792e287f081536e`. El documento es el borrador de Dirección técnica con M1 detallado y conserva las ratificaciones `GP-DEC-010` a `GP-DEC-015`. El SRS anterior mencionado en el ZIP sigue sin localizarse. [PR #10](https://github.com/CaputP/GoPlan/pull/10) · [SRS v0.1](requirements/SRS.md) · [Fuentes revisadas](requirements/README.md#búsqueda-del-srsers-original)
 
-La matriz conserva `REF-01` a `REF-10` y `REQ-Q01` a `REQ-Q05`. Siguen abiertos el catálogo universitario y la prueba de matrícula vigente, la modalidad y política de conservación de evidencias, los roles y permisos detallados, el diseño de sesiones, OAuth y migraciones, y la especificación de M2 a M7. GP-ID-001 conserva sus dependencias de GP-REQ-001 y GP-TECH-001. **M0 sigue abierto.** [Matriz de decisiones](requirements/DECISION_MATRIX.md) · [Registro de decisiones](DECISIONS.md#decisiones-de-identidad-ratificadas)
+La consolidación propone D03–D07 para G0 y registra los ADR-0010 y ADR-0011 ya ratificados por Dirección. D06 contiene 72 casos diseñados de M1 con estado `Not Run`. La matriz conserva `REF-01` a `REF-10` y `REQ-Q01` a `REQ-Q05`. Permanecen abiertos los detalles de diseño y operación y la especificación de M2 a M7. [Diseño de M1](design/m1/README.md) · [Matriz de decisiones](requirements/DECISION_MATRIX.md)
+
+**M0 y M1 siguen abiertos.** GP-TECH-001 conserva el trabajo de contratos y validación técnica. GP-ID-001 conserva sus dependencias de GP-REQ-001 y GP-TECH-001. GP-DB-002 y GP-ID-002–008 son candidatos `Backlog`. G0 está en revisión documental. G1 requiere permiso separado, G2 exige aprobación de alcance parcial y contratos aplicables, G3 depende de la validación sintética y G4 sigue bloqueada para operar con datos reales. [Puertas G0–G4](design/m1/IMPLEMENTATION_BACKLOG.md#4-puertas-de-aprobación) · [Decisiones vigentes](DECISIONS.md#ratificaciones-técnicas-de-m1)
