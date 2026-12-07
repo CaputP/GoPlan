@@ -86,4 +86,33 @@ M6 identifica un área de entrega, no una autorización para posponer privacidad
 
 La habilitación de GP-ID-001 conserva las dependencias `GP-REQ-001` y `GP-TECH-001`. El [SRS v0.1](requirements/SRS.md) registra el alcance detallado de identidad para revisión. Quedan pendientes las decisiones operativas, el diseño de sesiones y autorización y el mecanismo de migraciones. [Decisiones para iniciar M1](requirements/DECISION_MATRIX.md#decisiones-para-iniciar-m1)
 
+## Candidatos de implementación M1 (D07)
+
+El [backlog detallado D07 v0.1](design/m1/IMPLEMENTATION_BACKLOG.md) incorpora ocho candidatos del paquete documental M1. Los objetivos, alcance, criterios y casos de prueba son propuestas; ninguna prueba queda ejecutada por su inclusión. Se conserva `GP-ID-001` como padre de identidad y sus dependencias `GP-REQ-001` y `GP-TECH-001`. Los IDs no tenían asignaciones previas en la documentación revisada de la base `e7031ad`.
+
+| Candidato | Objetivo | Prioridad | Dependencias de ejecución de D07 | Estado |
+| --- | --- | --- | --- | --- |
+| GP-DB-002 | Migrador y permisos separados, sin tablas de negocio | Alta | GP-DB-001; ADR-0010 registrado; diseño y autorización técnica independiente (G1) | Backlog — candidato |
+| GP-ID-002 | Persistencia inicial y autorización base | Alta | GP-DB-002 Done; alcance parcial M1 autorizado (G2); D04/D05 aplicables aceptados | Backlog — candidato |
+| GP-ID-003 | Intercambio Google, sesión propia y login Flutter | Alta | GP-ID-002; ADR-0011; contrato OAuth/sesión aplicable | Backlog — candidato |
+| GP-ID-004 | Perfil y catálogo universitario | Alta | GP-ID-002/003; campos, foto y reglas de edición aceptados | Backlog — candidato |
+| GP-ID-005 | Verificación universitaria híbrida | Alta | GP-ID-004; política de dominio, correo y renovación aplicable | Backlog — candidato |
+| GP-ID-006 | Edad manual, revisión y auditoría | Alta | GP-ID-004; componentes compartidos coordinados con GP-ID-005; roles y procedimiento sintético | Backlog — candidato |
+| GP-ID-007 | Elegibilidad, avisos, soporte y eliminación | Alta | GP-ID-005/006; reglas de permisos, avisos y derechos aceptadas | Backlog — candidato |
+| GP-ID-008 | Validación integrada Android y puerta de beta interna | Alta | GP-ID-002–007; evidencia CI y revisión de seguridad | Backlog — candidato |
+
+Las dependencias de cada fila se suman a las previas del padre; no las sustituyen. GP-ID-002–008 requieren alcance parcial M1 explícito y contratos aplicables aceptados. GP-DB-002 requiere autorización separada y no introduce tablas del producto. La aceptación de ADR-0010/0011 no hace Ready ninguna historia. M0, M1, GP-REQ-001 y el alcance restante de GP-TECH-001 siguen pendientes.
+
+### Puertas G0–G4
+
+| Puerta | Condición de D07 | Estado |
+| --- | --- | --- |
+| G0 documentación | Incorporar D03–D07 y ADR-0010/0011, reconciliar SRS/matriz/backlog, revisar PR y CI | Pendiente |
+| G1 migraciones | Autorizar GP-DB-002 por separado, validar compatibilidad y diseño sin negocio | Pendiente |
+| G2 identidad sintética | Aprobar alcance parcial versionado M1 y contratos, registrar dependencias resueltas por incremento | Pendiente |
+| G3 validación interna | Completar incrementos sintéticos aplicables, CI, E2E y seguridad; registrar bloqueados | Pendiente |
+| G4 operación real | Resolver catálogo, matrícula activa, OAuth, correo, revisión manual, privacidad, derechos, roles y procedimientos; QA-M1-071/072 | Bloqueada |
+
+La secuencia recomendada no debe convertirse en una dependencia circular: D07 difiere revisión manual universitaria de GP-ID-005 a GP-ID-006 y ejecución de avisos a GP-ID-007. Al autorizar los incrementos, Dirección deberá ratificar sus límites y criterios diferidos; aquí se conserva esa coordinación sin resolverla de oficio. [Contradicciones y decisiones pendientes de D07](design/m1/IMPLEMENTATION_BACKLOG.md#6-contradicciones-y-decisiones-pendientes-de-consolidación)
+
 Estados de trabajo después de aprobar una propuesta: `Backlog → Ready → In Progress → Review → Testing → Done`. Para pasar a `Ready`, definir responsable, alcance pequeño, criterios verificables y dependencias resueltas. Para `Done`, enlazar evidencia reproducible y cumplir la definición de terminado vigente.

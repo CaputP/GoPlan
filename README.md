@@ -138,3 +138,4 @@ Consulta las ejecuciones y sus resultados en [GP-DEV-001](docs/PROJECT_STATUS.md
 - [Arquitectura y evolución propuesta](docs/ARCHITECTURE.md)
 - [Decisiones y ADR](docs/DECISIONS.md)
 - [Requisitos de referencia](docs/requirements/README.md)
+- [Diseño de M1 para revisión](docs/design/m1/README.md)

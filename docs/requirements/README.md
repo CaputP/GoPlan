@@ -21,6 +21,8 @@ El 6 de diciembre de 2026 se revisaron los worktrees de GoPlan bajo `D:\PLAN`, l
 
 Dirección técnica aportó `GP-SRS-001` v0.1 como línea base propuesta con detalle de M1. El borrador incorpora las decisiones de identidad ratificadas `GP-DEC-010` a `GP-DEC-015` y distingue los requisitos derivados y las propuestas pendientes. [SRS v0.1](SRS.md) · [Registro de decisiones](../DECISIONS.md#decisiones-de-identidad-ratificadas)
 
+El PR #10 integró D02 en `e7031ad`. Los documentos D03–D07 desarrollan ese borrador para revisión. Los ADR-0010 y ADR-0011 registran las ratificaciones técnicas posteriores al borrador. Los requisitos y contratos pendientes conservan su estado en la matriz. [Paquete de diseño M1](../design/m1/README.md) · [Registro de ratificaciones](../DECISIONS.md#ratificaciones-técnicas-de-m1)
+
 ## Referencias trazables
 
 | ID de referencia | Regla o alcance | Trabajo propuesto relacionado |

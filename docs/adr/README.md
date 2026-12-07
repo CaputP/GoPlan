@@ -13,5 +13,9 @@ Los ADR registran contexto, alternativas, decisión, consecuencias y evidencia. 
 | [ADR-0007](ADR-0007-websockets-fcm.md) | WebSockets para chat y FCM para notificaciones | Aceptado |
 | [ADR-0008](ADR-0008-acceso-sql-y-bootstrap-postgis.md) | Acceso SQL y habilitación de PostGIS | Aceptado para GP-DB-001 |
 | [ADR-0009](ADR-0009-diagnostico-integracion-movil.md) | Diagnóstico de integración móvil por entorno | Aceptado para GP-INT-001 |
+| [ADR-0010](ADR-0010-migraciones-formales.md) | Migraciones formales de PostgreSQL | Decisión aceptada · implementación pendiente |
+| [ADR-0011](ADR-0011-sesiones-opacas.md) | Sesiones propias opacas en PostgreSQL | Decisión aceptada · implementación pendiente |
 
 Dirección técnica ratificó los ADR-0001 a ADR-0007 en la solicitud de correcciones de GP-BASE-001 del 1 de diciembre de 2026. El [registro de decisiones](../DECISIONS.md) recoge la ratificación. La implementación y su evidencia se registran por historia.
+
+Para ADR-0010 y ADR-0011, el paquete documental de M1 registra la ratificación en conversación de Dirección. Los registros se prepararon el 7 de diciembre de 2026. La fecha exacta de ratificación queda sin verificar. [Procedencia y alcance](../design/m1/README.md#procedencia)
