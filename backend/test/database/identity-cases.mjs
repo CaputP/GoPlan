@@ -558,4 +558,101 @@ export async function testIdentityCases(
       assert.equal(await store.isCompatible(), true);
     },
   );
+
+  const schemaChanges = [
+    {
+      name: 'missing NOT NULL on identity email verification',
+      change:
+        'ALTER TABLE goplan_data.google_identities ALTER COLUMN email_verified DROP NOT NULL',
+      restore:
+        'ALTER TABLE goplan_data.google_identities ALTER COLUMN email_verified SET NOT NULL',
+    },
+    {
+      name: 'same-name CHECK permits short session digests',
+      change: `ALTER TABLE goplan_data.sessions
+        DROP CONSTRAINT sessions_token_digest_check,
+        ADD CONSTRAINT sessions_token_digest_check CHECK (octet_length(token_digest) <= 32)`,
+      restore: `ALTER TABLE goplan_data.sessions
+        DROP CONSTRAINT sessions_token_digest_check,
+        ADD CONSTRAINT sessions_token_digest_check CHECK (octet_length(token_digest) = 32)`,
+    },
+    {
+      name: 'same-name UNIQUE uses different identity columns',
+      change: `ALTER TABLE goplan_data.google_identities
+        DROP CONSTRAINT google_identities_provider_subject_key,
+        ADD CONSTRAINT google_identities_provider_subject_key UNIQUE (provider, user_id)`,
+      restore: `ALTER TABLE goplan_data.google_identities
+        DROP CONSTRAINT google_identities_provider_subject_key,
+        ADD CONSTRAINT google_identities_provider_subject_key UNIQUE (provider, subject)`,
+    },
+    {
+      name: 'same-name FOREIGN KEY references a different table',
+      change: `ALTER TABLE goplan_data.sessions
+        DROP CONSTRAINT sessions_user_id_fkey,
+        ADD CONSTRAINT sessions_user_id_fkey FOREIGN KEY (user_id) REFERENCES goplan_data.google_identities (user_id)`,
+      restore: `ALTER TABLE goplan_data.sessions
+        DROP CONSTRAINT sessions_user_id_fkey,
+        ADD CONSTRAINT sessions_user_id_fkey FOREIGN KEY (user_id) REFERENCES goplan_data.users (id)`,
+    },
+    {
+      name: 'same-name FOREIGN KEY cascades deletes instead of rejecting them',
+      change: `ALTER TABLE goplan_data.sessions
+        DROP CONSTRAINT sessions_user_id_fkey,
+        ADD CONSTRAINT sessions_user_id_fkey FOREIGN KEY (user_id) REFERENCES goplan_data.users (id) ON DELETE CASCADE`,
+      restore: `ALTER TABLE goplan_data.sessions
+        DROP CONSTRAINT sessions_user_id_fkey,
+        ADD CONSTRAINT sessions_user_id_fkey FOREIGN KEY (user_id) REFERENCES goplan_data.users (id)`,
+    },
+    {
+      name: 'same-name FOREIGN KEY has not been validated',
+      change: `ALTER TABLE goplan_data.sessions
+        DROP CONSTRAINT sessions_user_id_fkey,
+        ADD CONSTRAINT sessions_user_id_fkey FOREIGN KEY (user_id) REFERENCES goplan_data.users (id) NOT VALID`,
+      restore:
+        'ALTER TABLE goplan_data.sessions VALIDATE CONSTRAINT sessions_user_id_fkey',
+    },
+    {
+      name: 'FOREIGN KEY triggers are disabled',
+      change: 'ALTER TABLE goplan_data.sessions DISABLE TRIGGER ALL',
+      restore: 'ALTER TABLE goplan_data.sessions ENABLE TRIGGER ALL',
+    },
+  ];
+
+  for (const [index, { name, change, restore }] of schemaChanges.entries()) {
+    await t.test(`GP-ID-002 rejects schema drift: ${name}`, async () => {
+      assert.equal(await store.isCompatible(), true);
+      const userId = await accounts.resolveGoogleAccount(
+        claims(`schema-drift-existing-${index}`),
+      );
+      const token = await issue(userId);
+      const newAccount = claims(`schema-drift-denied-${index}`);
+      const activityAt = at(1);
+      const previousCounts = await count();
+      const previousSession = await readSession(token);
+      await admin.query(change);
+      try {
+        assert.equal(await store.isCompatible(), false);
+        await assert.rejects(
+          accounts.resolveGoogleAccount(newAccount),
+          IdentityUnavailableError,
+        );
+        await assert.rejects(
+          sessions.touch(token, activityAt),
+          IdentityUnavailableError,
+        );
+        assert.deepEqual(await count(), previousCounts);
+        assert.deepEqual(await readSession(token), previousSession);
+      } finally {
+        await admin.query(restore);
+      }
+      assert.equal(await store.isCompatible(), true);
+      assert.ok(await accounts.resolveGoogleAccount(newAccount));
+      assert.deepEqual(await count(), {
+        users: previousCounts.users + 1,
+        identities: previousCounts.identities + 1,
+      });
+      assert.equal(await sessions.touch(token, activityAt), true);
+      assert.deepEqual((await readSession(token)).last_seen_at, activityAt);
+    });
+  }
 }

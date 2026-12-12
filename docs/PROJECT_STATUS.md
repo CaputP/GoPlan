@@ -268,11 +268,11 @@ La ejecución local del seguimiento aprobó los 12 escenarios y la suite de migr
 
 La migración versionada añade `users`, `google_identities`, `profiles`, `universities`, `university_domains` y `sessions` en `goplan_data`. Los repositorios comparten el pool de NestJS y usan un cliente por transacción. PostgreSQL aplica las restricciones de integridad y los permisos de tabla y columna. La única autorización de escritura en cuentas existentes es sobre `updated_at`, necesaria para el bloqueo de fila en los cambios sensibles. El catálogo permanece de solo lectura para la API.
 
-Los repositorios comprueban internamente el marcador, los tipos de columnas, las claves requeridas y permisos de lectura de la versión de identidad. Un esquema ausente o incompatible detiene la operación de identidad. `/health` continúa indicando actividad del proceso y `/ready` disponibilidad de PostGIS.
+Los repositorios comprueban internamente el marcador, los tipos y la nulabilidad de columnas, las restricciones y los permisos de lectura de la versión de identidad. La comprobación compara las definiciones normalizadas de PostgreSQL 18 con la migración v1 y exige que estén validadas y activas. También verifica los índices que respaldan las claves y los disparadores internos de integridad referencial. Un esquema ausente o incompatible detiene la operación de identidad. `/health` continúa indicando actividad del proceso y `/ready` disponibilidad de PostGIS. [Catálogo de restricciones](https://www.postgresql.org/docs/18/catalog-pg-constraint.html) · [Disparadores](https://www.postgresql.org/docs/18/catalog-pg-trigger.html)
 
 ### Evidencia de persistencia en PostgreSQL
 
-`npm run test:migrations` pasó **25/25** (44,1 s en Node). Incluye 12 subpruebas de migraciones, aprovisionamiento, ACL, restauración y caída de BD, 12 subpruebas de identidad y el resultado de la suite. Utilizó PostgreSQL/PostGIS en un proyecto Compose aislado. El volumen de prueba `goplan-migration-qa-535383788edd_postgres_data` quedó conservado.
+En el commit inicial `8ccb4e0`, `npm run test:migrations` pasó **25/25** (44,1 s en Node). Incluyó 12 subpruebas de migraciones, aprovisionamiento, ACL, restauración y caída de BD, 12 subpruebas de identidad y el resultado de la suite. Utilizó PostgreSQL/PostGIS en un proyecto Compose aislado. El volumen de prueba `goplan-migration-qa-535383788edd_postgres_data` quedó conservado.
 
 | Caso | Resultado local | Variante diferida |
 | --- | --- | --- |
@@ -292,3 +292,9 @@ El fallo al insertar una identidad revirtió la cuenta provisional. Se probaron 
 - Backend: `npm ci --prefer-offline`, `npm run lint`, `npm run typecheck`, `npm run format:check`, compilación y `npm test` (96/96) aprobados. `npm run test:database` aprobó PostGIS y `/ready` en otro proyecto aislado que solo tenía el bootstrap.
 - Flutter 3.47.2/Dart 3.13.2: `flutter pub get --enforce-lockfile`, `dart format --output=none --set-exit-if-changed lib test`, `flutter analyze --no-pub`, `flutter test --no-pub` (26/26) y `flutter build apk --debug --no-pub` aprobados. SHA-256 del APK local `c39fc40209142060d7debaa3d4ecbc3801c67aabe41e28631d1f5e2f1f367eea`.
 - GitHub Actions para el commit de GP-ID-002 queda pendiente del PR manual. La suite existente de Backend CI ejecutará las nuevas pruebas mediante `npm run test:migrations`.
+
+### Seguimiento del comprobador de esquema
+
+La suite altera y restaura siete variantes en PostgreSQL 18.7 aislado: retirada de `NOT NULL`, debilitamiento de `CHECK`, cambio de columnas de `UNIQUE`, y cambios de destino, acción de borrado, validación o disparadores de una clave foránea. Las sustituciones de restricciones conservan el nombre original. Cada variante comprueba que los repositorios de identidad y sesión rechazan escrituras, que los datos quedan intactos y que las escrituras vuelven a funcionar al restaurar el esquema. La regresión HTTP comprueba `/health` y `/ready` con el esquema de identidad incompatible.
+
+Reproducción desde `backend/` con Docker Compose disponible: `npm run test:migrations`. La ampliación pasó **32/32**. También pasaron `npm test` (96/96), `npm run test:database` (1/1 en una base aislada con solo bootstrap), `npm run lint`, `npm run typecheck` y `npm run format:check`.
