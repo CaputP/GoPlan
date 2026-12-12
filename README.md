@@ -56,6 +56,8 @@ El servicio REST vive en `backend/`. Su guía incluye instalación, variables de
 
 Para ejecutar el servicio con PostgreSQL/PostGIS y comprobar `GET /ready`, configura Compose siguiendo la [guía de infraestructura](infrastructure/README.md).
 
+La base técnica de migraciones se aplica en un paso explícito tras preparar el rol migrador. [Migraciones de PostgreSQL](backend/README.md#migraciones-de-postgresql)
+
 ## Probar la integración en Android
 
 Usa Docker Desktop con motor Linux y un emulador Android. Desde la raíz, crea archivos locales `.env.gp-int-001` a partir de los ejemplos de `infrastructure/` y `backend/`. Para Compose elige contraseñas locales distintas para `POSTGRES_PASSWORD` y `GOPLAN_DB_PASSWORD`, `POSTGRES_DB=goplan_int` y `POSTGRES_PORT=55434`. Los archivos locales quedan fuera de Git.
@@ -119,6 +121,8 @@ npm test
 ```
 
 Para la prueba de PostGIS real, inicia la base de pruebas y carga su configuración local como se indica en [Probar la integración en Android](#probar-la-integración-en-android). Desde `backend/`, después de compilar, ejecuta `node --env-file=.env.gp-int-001 --test test/database/postgis.test.cjs`. En CI se ejecuta `npm run test:database` sobre un proyecto Compose temporal con credenciales independientes por ejecución.
+
+`npm --prefix backend run test:migrations` levanta su propio proyecto Compose aislado y comprueba el migrador, los permisos, el respaldo y la recuperación. Backend CI ejecuta ambas suites de base de datos. [Evidencia de GP-DB-002](docs/PROJECT_STATUS.md#gp-db-002)
 
 ### Propuesta de protección para `main`
 
