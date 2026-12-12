@@ -87,3 +87,7 @@ jobs:
               --env-file "$ci_db_env" -f infrastructure/compose.yaml \
               down --volumes --timeout 10
           fi
+
+      - name: Verificar migraciones y recuperación en PostgreSQL aislado
+        timeout-minutes: 8
+        run: npm run test:migrations

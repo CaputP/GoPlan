@@ -194,9 +194,11 @@ npm --prefix backend run format:check
 npm --prefix backend test
 # Solo con DB_* configuradas contra la BD de prueba aislada:
 npm --prefix backend run test:database
+# La suite de migraciones crea su propio proyecto de prueba:
+npm --prefix backend run test:migrations
 ```
 
-GP-DB-002 deberá incorporar comando explícito de migración y ampliar las pruebas DB de CI; nombre del script todavía no aprobado. Antes de CI, verificar que la suite nueva esté incluida por patrones de descubrimiento y ejecutar una regresión controlada que falle para demostrar que los checks detectan fallos, sin dejar cambios deliberadamente rotos en main. No utilizar scripts destructivos sobre volúmenes locales del usuario.
+GP-DB-002 incorpora `npm run migrations:up` como comando explícito. Backend CI invoca `test:migrations` y falla si alguna comprobación falla. La suite da cobertura a la migración técnica y conserva los volúmenes preexistentes. [Procedimiento, resultados y variantes diferidas](../../PROJECT_STATUS.md#gp-db-002)
 
 ### Registro por caso
 

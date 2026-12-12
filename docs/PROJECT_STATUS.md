@@ -1,6 +1,6 @@
 # Estado de GoPlan
 
-Última actualización del 7 de diciembre de 2026 en `CaputP/GoPlan`.
+Última actualización del 12 de diciembre de 2026 en `CaputP/GoPlan`.
 
 ## M0 · Base técnica
 
@@ -196,4 +196,57 @@ La base se recuperó en el mismo contenedor. NestJS y la app se mantuvieron en e
 
 La consolidación propone D03–D07 para G0 y registra los ADR-0010 y ADR-0011 ya ratificados por Dirección. D06 contiene 72 casos diseñados de M1 con estado `Not Run`. La matriz conserva `REF-01` a `REF-10` y `REQ-Q01` a `REQ-Q05`. Permanecen abiertos los detalles de diseño y operación y la especificación de M2 a M7. [Diseño de M1](design/m1/README.md) · [Matriz de decisiones](requirements/DECISION_MATRIX.md)
 
-**M0 y M1 siguen abiertos.** GP-TECH-001 conserva el trabajo de contratos y validación técnica. GP-ID-001 conserva sus dependencias de GP-REQ-001 y GP-TECH-001. GP-DB-002 y GP-ID-002–008 son candidatos `Backlog`. G0 está en revisión documental. G1 requiere permiso separado, G2 exige aprobación de alcance parcial y contratos aplicables, G3 depende de la validación sintética y G4 sigue bloqueada para operar con datos reales. [Puertas G0–G4](design/m1/IMPLEMENTATION_BACKLOG.md#4-puertas-de-aprobación) · [Decisiones vigentes](DECISIONS.md#ratificaciones-técnicas-de-m1)
+**M0 y M1 siguen abiertos.** GP-TECH-001 conserva el trabajo de contratos y validación técnica. GP-ID-001 conserva sus dependencias de GP-REQ-001 y GP-TECH-001. GP-ID-002–008 permanecen en `Backlog`. G1 está autorizada exclusivamente para GP-DB-002. G2 exige aprobación de alcance parcial y contratos aplicables, G3 depende de la validación sintética y G4 sigue bloqueada para operar con datos reales. [Puertas G0–G4](design/m1/IMPLEMENTATION_BACKLOG.md#4-puertas-de-aprobación) · [Decisiones vigentes](DECISIONS.md#ratificaciones-técnicas-de-m1)
+
+## GP-DB-002
+
+**Estado: Review.** Dirección técnica autorizó G1 para el migrador formal y los permisos de base de datos. La rama `feature/GP-DB-002-database-migrations` parte de `main` en `d13d78ddbd6f5fd503241eb0861b1bfacabfa636`, commit de integración del [PR #11](https://github.com/CaputP/GoPlan/pull/11). Este alcance técnico no incluye tablas de producto ni habilita GP-ID-002.
+
+| Evento del PR #11 | Flutter CI | Backend CI |
+| --- | --- | --- |
+| `pull_request` en `4432666b6f160e62387094781b6fc634f398ee93` | [47922473746 · success](https://github.com/CaputP/GoPlan/actions/runs/47922473746) | [47922473961 · success](https://github.com/CaputP/GoPlan/actions/runs/47922473961) |
+| `push` del merge en `main` | [47926018042 · success](https://github.com/CaputP/GoPlan/actions/runs/47926018042) | [47926017841 · success](https://github.com/CaputP/GoPlan/actions/runs/47926017841) |
+
+### Compatibilidad
+
+Antes de instalar se verificó `node-pg-migrate` **9.0.1** (MIT). Su manifiesto admite Node.js `>=20.11.0`, `pg >=4.3.0 <9.0.0` y `@types/pg >=6.0.0 <9.0.0`. GoPlan usa Node.js **24.18.0** y `pg` y `@types/pg` **8.23.1**. El contenedor fijado en Compose reportó PostgreSQL **18.7** y PostGIS **3.7.0**. El migrador se fijó como dependencia de desarrollo en el manifiesto y el lockfile. [Versión publicada](https://github.com/salsita/node-pg-migrate/releases/tag/v9.0.1) · [Metadatos del paquete](https://registry.npmjs.org/node-pg-migrate/9.0.1)
+
+### Procedimiento
+
+El aprovisionamiento explícito prepara `goplan_migrator` y sus dos esquemas. La primera migración solo registra el marcador del esquema. El historial compara el checksum de los archivos aplicados y conserva la coordinación concurrente en PostgreSQL. `/health` y `/ready` mantienen sus contratos de proceso HTTP y PostGIS. [Migrador](../backend/README.md#migraciones-de-postgresql) · [Preparación y recuperación](../infrastructure/README.md#preparar-una-base-aislada-para-migraciones) · [Plan QA](design/m1/TEST_PLAN.md#4-matriz-de-casos-migraciones-y-base-técnica)
+
+### Migraciones, permisos y recuperación
+
+`npm run test:migrations` aprobó las 10 subpruebas y la suite de integración (11/11, 46,9 s en el ejecutor Node). Se usó PostgreSQL 18.7 y PostGIS 3.7.0 con credenciales efímeras. El proyecto retiró contenedor y red al finalizar y conservó el volumen aislado `goplan-migration-qa-8aa1bcb611db_postgres_data`.
+
+| Caso | Resultado observado |
+| --- | --- |
+| QA-M1-001 | La CLI aplicó el SQL técnico en una base recién inicializada y registró su historial. El migrador y el rol de ejecución consultaron PostGIS. |
+| QA-M1-002 | La fila centinela y PostGIS sobrevivieron al reinicio del volumen ya inicializado y a la aplicación de una versión de prueba. Contenedor, volumen y puerto conservaron su identidad. |
+| QA-M1-003 | La repetición conservó el historial y los datos sin duplicados. |
+| QA-M1-004 | Dos procesos distintos compitieron por el bloqueo. El segundo salió con error controlado y la versión se aplicó una vez. |
+| QA-M1-005 | El fallo posterior al DDL revirtió la tabla y dejó el historial intacto. El catálogo válido se pudo ejecutar de nuevo. |
+| QA-M1-006 | PostgreSQL denegó DDL persistente y escritura en el historial a `goplan_app`. Se comprobó el DML concedido en una tabla sintética y la consulta de PostGIS. |
+| QA-M1-007 | El migrador rechazó checksum alterado, historial divergente, marcador alterado y propietario de esquema incompatible. |
+| QA-M1-008 | NestJS siguió vivo durante la caída. `/health` devolvió 200 y `/ready` pasó de 200 a 503 y volvió a 200 con la misma instancia de API. |
+| Respaldo y restauración | `pg_dump` en formato custom y `pg_restore --single-transaction` restauraron datos sintéticos, PostGIS, permisos e historial en una base distinta. El migrador verificó el historial restaurado y terminó sin aplicar cambios. |
+
+Durante una ejecución inicial, Docker reasignó el puerto al reiniciar con `POSTGRES_PORT=0`. La suite ahora elige un puerto libre en loopback y lo conserva durante el escenario. La ejecución posterior comprobó la recuperación con ese puerto, sin cambios en Compose de uso normal.
+
+**Variantes diferidas.** QA-M1-008 deja para la historia con operaciones protegidas la comprobación de su respuesta 503 durante una caída. QA-M1-006 cubre DML de la tabla sintética y QA-M1-007 cubre el esquema técnico. Los permisos, divergencias y comprobaciones de disponibilidad del esquema de producto se validarán al introducir ese esquema, tras G2.
+
+### Regresión local de QA-M1-070
+
+Verificación desde el árbol dedicado de GP-DB-002 en Windows, con Docker Engine 29.6.2, Compose 5.3.1, Node.js 24.18.0 y npm 11.16.0. Flutter 3.47.2 estable incluye Dart 3.13.2. Los comandos npm se ejecutaron en `backend/`; los de Flutter, en la raíz.
+
+| Comando | Resultado observado |
+| --- | --- |
+| `npm ci` | 223 paquetes instalados desde el lockfile. npm informó 0 vulnerabilidades en esa ejecución. |
+| `npm run build` y `npm test` | Compilación correcta. 96 pruebas unitarias y de integración HTTP aprobadas. |
+| `npm run lint`, `npm run typecheck`, `npm run format:check` | Código 0 en las tres comprobaciones. |
+| `npm run test:database` | 1 prueba real aprobada. Verificó el rol `goplan_app`, una consulta espacial sintética y `/ready` 200 en un proyecto Compose separado. |
+| `flutter pub get --enforce-lockfile` y `dart format --output=none --set-exit-if-changed lib test` | Lockfile resuelto; 13 archivos de Dart comprobados y 0 cambios. |
+| `flutter analyze --no-pub` y `flutter test --no-pub` | Sin hallazgos de análisis; 26 pruebas aprobadas. |
+| `flutter build apk --debug --no-pub` | APK debug compilado con JBR 25.0.2. SHA-256 local: `c39fc40209142060d7debaa3d4ecbc3801c67aabe41e28631d1f5e2f1f367eea`. |
+
+Queda pendiente la evidencia de QA-M1-070 en GitHub Actions sobre el commit de esta entrega. Los workflows de la rama se activarán al abrir el PR manual hacia `main`.
