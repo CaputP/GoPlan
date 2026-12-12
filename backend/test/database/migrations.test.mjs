@@ -19,6 +19,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
 import { applyMigrations } from '../../scripts/migration-runner.mjs';
 import { createApp } from '../../dist/app.js';
+import { testIdentityCases } from './identity-cases.mjs';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const runner = new URL('../../scripts/migration-runner.mjs', import.meta.url)
@@ -835,5 +836,6 @@ test(
         );
       },
     );
+    await testIdentityCases(t, { application, admin, appPool, exec });
   },
 );

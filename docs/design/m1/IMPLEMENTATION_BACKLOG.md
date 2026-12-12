@@ -1,7 +1,7 @@
 # GoPlan — Documento 07: Backlog de implementación M1
 
 **Código:** GP-D07-001 · **Versión:** 0.1 · **Fecha:** 2026-12-07\
-**Estado:** propuesta de planificación para revisión documental. No autoriza código ni declara historias Done.\
+**Estado:** planificación base para revisión documental. Las autorizaciones y estados vigentes se registran en §4 y en el backlog general.\
 **Historias padre:** GP-REQ-001, GP-TECH-001 y GP-ID-001.\
 **Fuentes:** [GP-SRS-001 v0.1 (D02)](../../requirements/SRS.md); [SDD M1 v0.1 (D03)](SDD.md) §§3, 8, 10–11; [D04](DATA_MODEL.md) §§4, 6–10; [D05](API_CONTRACTS.md) §§2–13; [D06](TEST_PLAN.md) §§4–14; decisiones GP-DEC-010–015 y aceptación expresa de ADR-0010 y ADR-0011 en conversación de Dirección.
 
@@ -11,7 +11,7 @@ Entregar identidad de forma incremental, con datos sintéticos antes de operaci�
 
 Responsable propuesto: Codex implementa localmente con una rama por historia; Dirección técnica (usuario con apoyo de ChatGPT) ratifica alcance, revisa PR y acepta evidencia; usuario autoriza el merge; CI comprueba regresiones; revisor operativo de verificaciones será personal autorizado, no un rol otorgado por Google. No se asignan personas adicionales no confirmadas.
 
-Flujo: Backlog → Ready → In Progress → Review → Testing → Done. En Ready deben existir alcance acotado, contratos aplicables ratificados, dependencias satisfechas y pruebas definidas. Todos los candidatos empiezan como Backlog propuesto, sin marcar Ready. Las decisiones A están aprobadas; D (derivadas) y P (pendientes) requieren resolución explícita antes de su implementación aplicable.
+Flujo: Backlog → Ready → In Progress → Review → Testing → Done. En Ready deben existir alcance acotado, contratos aplicables ratificados, dependencias satisfechas y pruebas definidas. Los candidatos se registraron inicialmente en Backlog. Las decisiones A están aprobadas. Las D (derivadas) y P (pendientes) requieren resolución explícita antes de su implementación aplicable.
 
 ## 2. Secuencia y dependencias
 
@@ -34,6 +34,8 @@ Prefijo de casos: QA-M1-. Los números remiten a D06, no a pruebas ya ejecutadas
 
 ### GP-DB-002 — Migraciones formales
 
+**Done.** Dirección técnica aceptó la historia tras integrar el [PR #12](https://github.com/CaputP/GoPlan/pull/12) en `e78e85fe6696e4849704a78afb0c1b764586f1c0`. El commit final del PR `67d4d91` aprobó [Backend CI](https://github.com/CaputP/GoPlan/actions/runs/48983056883) y [Flutter CI](https://github.com/CaputP/GoPlan/actions/runs/48983056912). En `main` aprobaron [Backend CI](https://github.com/CaputP/GoPlan/actions/runs/48988404549) y [Flutter CI](https://github.com/CaputP/GoPlan/actions/runs/48988404555).
+
 **Objetivo:** como operador, aplicar cambios versionados de PostgreSQL de forma reproducible sin otorgar DDL a la API. **Prioridad:** alta. **Responsable:** Codex / revisión Dirección. **Esfuerzo:** M.
 
 **Archivos candidatos:** `backend/migrations/`, configuración y scripts npm del migrador, preparación explícita de rol/esquema en `infrastructure/`, pruebas de BD, workflow Backend CI y documentación. Verificar layout real antes de editar. No reescribir bootstrap aplicado ni introducir tablas de identidad.
@@ -48,6 +50,8 @@ Prefijo de casos: QA-M1-. Los números remiten a D06, no a pruebas ya ejecutadas
 **Pruebas:** 001–008 (según alcance), 070. **Trazabilidad:** ADR-0008/0010, GP-TECH-001, RNF-ID-002/006/008. **Salida:** migrador validado, comandos reproducibles, sin tablas de producto. **Fuera:** implementar identidad, OAuth o cambiar stack.
 
 ### GP-ID-002 — Persistencia inicial y autorización base
+
+G2 habilita exclusivamente este incremento con datos sintéticos. Las decisiones aprobadas delimitan el alcance aplicable de D04 y D05. [Ratificación de GP-ID-002](../../DECISIONS.md#decisiones-aprobadas-para-gp-id-002)
 
 **Objetivo:** establecer cuenta, identidad estable, perfil y sesión con integridad y política de denegación por defecto. **Prioridad:** alta. **Responsable:** Codex / revisión Dirección. **Esfuerzo:** M.
 
@@ -117,11 +121,11 @@ Prefijo de casos: QA-M1-. Los números remiten a D06, no a pruebas ya ejecutadas
 
 ## 4. Puertas de aprobación
 
-| Puerta | Condición | Estado inicial |
+| Puerta | Condición | Estado |
 |---|---|---|
 | G0 documentación | Incorporar D03–D07, ADR-0010/0011, reconciliar SRS/matriz y backlog, revisar PR y CI | Pendiente |
-| G1 migraciones | Autorizar GP-DB-002 con alcance técnico independiente; validar compatibilidad y diseño, sin negocio | Autorizada para GP-DB-002; entrega en revisión |
-| G2 identidad sintética | Aprobar explícitamente alcance parcial versionado de M1 (GP-REQ-001/GP-TECH-001) y contratos aplicables; registrar dependencias resueltas por incremento | Pendiente |
+| G1 migraciones | Autorizar GP-DB-002 con alcance técnico independiente; validar compatibilidad y diseño, sin negocio | Cerrada para GP-DB-002 con integración y CI aprobados |
+| G2 identidad sintética | Aprobar explícitamente alcance parcial versionado de M1 (GP-REQ-001/GP-TECH-001) y contratos aplicables; registrar dependencias resueltas por incremento | Autorizada exclusivamente para GP-ID-002 con datos sintéticos |
 | G3 validación interna | Cerrar incrementos sintéticos aplicables con CI, E2E y seguridad; registrar bloqueados | Pendiente |
 | G4 operación real | Catálogo, matrícula activa, OAuth real, proveedor correo, verificación manual, privacidad y derechos, roles y procedimientos; QA-M1-071/072 | Bloqueada |
 
@@ -144,11 +148,9 @@ No se cambia el estado de M0, GP-REQ-001, GP-TECH-001 ni GP-ID-001 por aceptaci�
 5. Cola administrativa no basta para validar evidencia real. Definir modalidad, comprobación titular, privilegios y proceso de eliminación; datos sintéticos únicamente mientras falte. La Ley peruana de protección de datos requiere revisión aplicable antes del piloto; no se acredita conformidad aquí.
 6. M2–M7 mantienen REQ-Q02–Q05 abiertos; privacidad y moderación son dependencias tempranas. Las pantallas Figma deben actualizarse según Google y revisión manual antes de aceptar UX real. No inventar dominios ni catálogo real.
 
-## 7. Próxima acción
+## 7. Siguiente incremento
 
-Un único PR documental para incorporar D03–D07 y formalizar ADR-0010/0011. Leer AGENTS.md, verificar main y unicidad de IDs, conservar SRS integrado y actualizar documentación mínima. No instalar dependencias, aplicar migraciones ni modificar Flutter/NestJS en este PR. Tras revisión, autorizar GP-DB-002 por separado; ratificar G2 antes de tablas de negocio.
-
-**Estado real:** ocho historias candidatas `Backlog` y 72 casos trazados en D06, todos `Not Run`. Los nombres de archivos futuros y el esfuerzo son propuestas de planificación.
+El PR #11 incorporó D03–D07 y registró ADR-0010/0011. Tras el cierre de GP-DB-002 en el PR #12, el incremento autorizado es GP-ID-002. La evidencia de las pruebas ejecutadas y el estado por historia se mantienen en [PROJECT_STATUS.md](../../PROJECT_STATUS.md) y [BACKLOG.md](../../BACKLOG.md).
 
 ## 8. Incorporación al repositorio
 
