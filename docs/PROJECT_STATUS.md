@@ -249,4 +249,13 @@ Verificación desde el árbol dedicado de GP-DB-002 en Windows, con Docker Engin
 | `flutter analyze --no-pub` y `flutter test --no-pub` | Sin hallazgos de análisis; 26 pruebas aprobadas. |
 | `flutter build apk --debug --no-pub` | APK debug compilado con JBR 25.0.2. SHA-256 local: `c39fc40209142060d7debaa3d4ecbc3801c67aabe41e28631d1f5e2f1f367eea`. |
 
-Queda pendiente la evidencia de QA-M1-070 en GitHub Actions sobre el commit de esta entrega. Los workflows de la rama se activarán al abrir el PR manual hacia `main`.
+### Seguimiento del PR #12
+
+La primera ejecución del [PR #12](https://github.com/CaputP/GoPlan/pull/12), en `0e40cbe5003b2f8be4be69e8a080ada9940eaf9c`, aprobó Backend CI, incluida la suite de migraciones. En Flutter CI pasaron el lockfile, el formato, el análisis y las pruebas. El build del APK recibió HTTP 429 de Maven Central en dos intentos de descargar el POM de `kotlin-gradle-plugins-bom:2.2.20`. [Backend CI · 48980907371](https://github.com/CaputP/GoPlan/actions/runs/48980907371) · [Flutter CI · 48980907369](https://github.com/CaputP/GoPlan/actions/runs/48980907369)
+
+El seguimiento amplía QA-M1-002 con dos escenarios de `npm run test:migrations`:
+
+- Antes del primer `prepare-migrations.sql`, la base inicializada por el bootstrap ya tiene una fila sintética y un permiso de lectura concedido a `goplan_app`. Una conexión nueva con la contraseña del bootstrap comprueba la fila y el rechazo de escritura antes y después del aprovisionamiento. El contenedor y el volumen se conservan.
+- Tras aplicar migraciones, se vuelve a ejecutar `prepare-migrations.sql` con un valor alternativo de `GOPLAN_MIGRATOR_PASSWORD`. Se comparan datos, propietarios, ACL e historial antes y después. Las conexiones nuevas siguen aceptando las credenciales originales de `goplan_app` y `goplan_migrator`, y PostgreSQL rechaza la contraseña alternativa con SQLSTATE `28P01`.
+
+La ejecución local del seguimiento aprobó los 12 escenarios y la suite de migraciones (13/13, 60,2 s en Node). Usó un proyecto Compose nuevo y conservó el volumen aislado `goplan-migration-qa-acaa60c29f7b_postgres_data`. También pasaron `npm test` (96/96), `npm run test:database` (1/1 en otro proyecto Compose aislado), `npm run lint`, `npm run typecheck` y `npm run format:check`. [Checks del PR #12](https://github.com/CaputP/GoPlan/pull/12/checks)

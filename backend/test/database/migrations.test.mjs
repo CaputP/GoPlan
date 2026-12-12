@@ -107,7 +107,7 @@ test(
     ];
     const compose = (...args) =>
       command('docker', [...composeArgs, ...args], { env });
-    const exec = (args, input) =>
+    const exec = (args, input, execEnv = env) =>
       command(
         'docker',
         [
@@ -119,7 +119,7 @@ test(
           'db',
           ...args,
         ],
-        { env, input },
+        { env: execEnv, input },
       );
     const psql = (sql, database = 'goplan_qa') =>
       exec(
@@ -227,24 +227,66 @@ test(
       return value;
     };
     admin = pool('postgres', passwords.admin);
-    success(
-      await exec(
-        [
-          'psql',
-          '-X',
-          '-v',
-          'ON_ERROR_STOP=1',
-          '--single-transaction',
-          '-U',
-          'postgres',
-          '-d',
-          'goplan_qa',
-          '-f',
-          '-',
-        ],
-        await readFile(join(root, 'infrastructure/prepare-migrations.sql')),
-      ),
-      'migration role provisioning',
+    const prepareSql = await readFile(
+      join(root, 'infrastructure/prepare-migrations.sql'),
+    );
+    const provision = async (password) =>
+      success(
+        await exec(
+          [
+            'psql',
+            '-X',
+            '-v',
+            'ON_ERROR_STOP=1',
+            '--single-transaction',
+            '-U',
+            'postgres',
+            '-d',
+            'goplan_qa',
+            '-f',
+            '-',
+          ],
+          prepareSql,
+          { ...env, GOPLAN_MIGRATOR_PASSWORD: password },
+        ),
+        'migration role provisioning',
+      );
+    const checkLegacyAccess = async () => {
+      // Each check authenticates again against the original bootstrap password.
+      const connection = pool('goplan_app', passwords.app);
+      try {
+        assert.deepEqual(
+          (await connection.query('SELECT id, marker FROM public.qa_sentinel'))
+            .rows,
+          [{ id: 1, marker: 'synthetic:preserve' }],
+        );
+        await assert.rejects(
+          connection.query('UPDATE public.qa_sentinel SET marker = marker'),
+          (error) => error.code === '42501',
+        );
+      } finally {
+        await connection.end();
+      }
+    };
+    await t.test(
+      'QA-M1-002 first provisioning preserves bootstrap data and access',
+      async () => {
+        const { rows } = await admin.query(`
+        SELECT to_regrole('goplan_migrator') AS migrator,
+               to_regnamespace('goplan_data') AS data,
+               to_regnamespace('goplan_migrations') AS history
+      `);
+        assert.deepEqual(rows, [{ migrator: null, data: null, history: null }]);
+        await admin.query(`
+        CREATE TABLE public.qa_sentinel(id integer PRIMARY KEY, marker text);
+        INSERT INTO public.qa_sentinel VALUES (1, 'synthetic:preserve');
+        GRANT SELECT ON public.qa_sentinel TO goplan_app
+      `);
+        await checkLegacyAccess();
+        await provision(passwords.migrator);
+        await checkLegacyAccess();
+        assert.deepEqual(await identity(), initialIdentity);
+      },
     );
     appPool = pool('goplan_app', passwords.app);
     migratorPool = pool('goplan_migrator', passwords.migrator);
@@ -318,12 +360,6 @@ test(
     await t.test(
       'QA-M1-002 existing volume and sentinel survive a pending migration',
       async () => {
-        success(
-          await psql(
-            "CREATE TABLE public.qa_sentinel(id integer PRIMARY KEY, marker text); INSERT INTO public.qa_sentinel VALUES(1,'synthetic:preserve');",
-          ),
-          'sentinel preparation',
-        );
         const before = await count();
         success(
           await compose('stop', '--timeout', '10', 'db'),
@@ -366,6 +402,62 @@ test(
           ).rows[0].marker,
           'synthetic:preserve',
         );
+      },
+    );
+    await t.test(
+      'QA-M1-002 repeated provisioning preserves data, grants, history and credentials',
+      async () => {
+        const readGrants = async () =>
+          (
+            await admin.query(`
+          SELECT nspname AS object, nspowner AS owner, nspacl::text AS acl
+          FROM pg_namespace WHERE nspname IN ('public', 'goplan_data', 'goplan_migrations')
+          UNION ALL
+          SELECT oid::regclass::text, relowner, relacl::text FROM pg_class
+          WHERE oid IN ('public.qa_sentinel'::regclass, 'goplan_data.qa_probe'::regclass,
+                        'goplan_migrations.pgmigrations'::regclass)
+          UNION ALL
+          SELECT datname, datdba, datacl::text FROM pg_database WHERE datname = current_database()
+          ORDER BY object
+        `)
+          ).rows;
+        const readHistory = async () =>
+          (
+            await admin.query(
+              'SELECT id, name, run_on FROM goplan_migrations.pgmigrations ORDER BY id',
+            )
+          ).rows;
+        const readProbe = async () =>
+          (
+            await appPool.query(
+              'SELECT id, marker FROM goplan_data.qa_probe ORDER BY id',
+            )
+          ).rows;
+
+        const grants = await readGrants();
+        const history = await readHistory();
+        const probe = await readProbe();
+        assert.deepEqual(probe, [{ id: 1, marker: 'synthetic:probe' }]);
+        const alternatePassword = randomBytes(24).toString('hex');
+        await provision(alternatePassword);
+
+        assert.deepEqual(await readGrants(), grants);
+        assert.deepEqual(await readHistory(), history);
+        assert.deepEqual(await readProbe(), probe);
+        await checkLegacyAccess();
+        const original = pool('goplan_migrator', passwords.migrator);
+        const alternate = pool('goplan_migrator', alternatePassword);
+        try {
+          assert.deepEqual((await original.query('SELECT current_user')).rows, [
+            { current_user: 'goplan_migrator' },
+          ]);
+          await assert.rejects(
+            alternate.query('SELECT current_user'),
+            (error) => error.code === '28P01',
+          );
+        } finally {
+          await Promise.all([original.end(), alternate.end()]);
+        }
       },
     );
     await t.test('QA-M1-003 rerun is a no-op', async () => {
