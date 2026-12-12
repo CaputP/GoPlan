@@ -66,6 +66,23 @@ curl -i http://127.0.0.1:3000/ready
 
 `GET /ready` ejecuta `SELECT PostGIS_Version()` con el rol de aplicación. Devuelve `200` con `{"status":"ready","database":"up"}` cuando responde. Con la base sin configurar, detenida o sin PostGIS, devuelve `503` con `{"status":"not_ready","database":"down"}`. Cada sondeo consulta de nuevo la base y puede detectar su recuperación.
 
+## Migraciones de PostgreSQL
+
+Usa [el procedimiento de infraestructura](../infrastructure/README.md#preparar-una-base-aislada-para-migraciones) para preparar una base aislada con PostGIS. El operador prepara los roles y esquemas una vez por base. Luego, desde `backend/`, instala desde el lockfile e inyecta `MIGRATION_DATABASE_URL` en el proceso del migrador.
+
+```sh
+npm ci
+npm run migrations:up
+```
+
+Para cargar el secreto desde un archivo local ignorado, usa [la plantilla de migración](.env.migrations.example) y ejecuta `node --env-file=.env.migrations scripts/migrate.mjs`. La URL requiere host, base, usuario `goplan_migrator` y contraseña codificada para URL. Mantén el secreto fuera del entorno de NestJS.
+
+Cada archivo de `migrations/` usa `<epoch en milisegundos>_<nombre>_<sha256>.sql`. Usa 13 dígitos y una versión mayor que las existentes. Calcula SHA-256 sobre el SQL UTF-8 con finales LF, incluido el salto de línea final. El [SQL inicial](migrations/) registra un marcador técnico en `goplan_data`. Escribe referencias calificadas por esquema y usa SQL compatible con una transacción única, sin control explícito de transacciones en el archivo.
+
+El migrador valida las sumas y compara los nombres, que incluyen el checksum, con el prefijo aplicado en `goplan_migrations.pgmigrations`. Comprueba además la propiedad de los esquemas, los permisos del historial y la coherencia del marcador con la migración inicial. El bloqueo asesor de PostgreSQL abarca la verificación y la ejecución. La segunda ejecución concurrente falla con código distinto de cero, y la repetición tras una aplicación exitosa informa que no hay migraciones pendientes.
+
+Si una migración pendiente falla, PostgreSQL revierte los cambios y los registros de aplicación de esa transacción. Corrige el archivo pendiente y vuelve a calcular su checksum antes de reintentar. Ante divergencia de un archivo aplicado, recupera el artefacto original desde Git y comprueba el historial. Ante divergencia del esquema, conserva el respaldo y el historial para revisión. Ensaya la restauración en otra base aislada siguiendo la guía de infraestructura.
+
 ## Verificar
 
 Ejecuta estos comandos desde `backend/`:
@@ -78,3 +95,5 @@ npm test
 ```
 
 `npm test` compila y ejecuta las pruebas unitarias y de integración HTTP independientes de Docker. `npm run test:database` comprueba la conexión real, el rol, `/ready` y una consulta espacial. Ejecútalo con Compose levantado y el bloque `DB_*` configurado. `npm run format` aplica Prettier. Los resultados están en [PROJECT_STATUS.md](../docs/PROJECT_STATUS.md#gp-db-001).
+
+`npm run test:migrations` usa Docker Compose con un proyecto único, un puerto libre en loopback que conserva durante los reinicios y credenciales efímeras. Verifica QA-M1-001–008 en su alcance técnico y ensaya respaldo y restauración. El workflow Backend CI ejecuta esta suite junto con la prueba de PostGIS existente. [Resultados de GP-DB-002](../docs/PROJECT_STATUS.md#gp-db-002)

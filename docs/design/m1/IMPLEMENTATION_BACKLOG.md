@@ -120,7 +120,7 @@ Prefijo de casos: QA-M1-. Los números remiten a D06, no a pruebas ya ejecutadas
 | Puerta | Condición | Estado inicial |
 |---|---|---|
 | G0 documentación | Incorporar D03–D07, ADR-0010/0011, reconciliar SRS/matriz y backlog, revisar PR y CI | Pendiente |
-| G1 migraciones | Autorizar GP-DB-002 con alcance técnico independiente; validar compatibilidad y diseño, sin negocio | Pendiente |
+| G1 migraciones | Autorizar GP-DB-002 con alcance técnico independiente; validar compatibilidad y diseño, sin negocio | Autorizada para GP-DB-002; entrega en revisión |
 | G2 identidad sintética | Aprobar explícitamente alcance parcial versionado de M1 (GP-REQ-001/GP-TECH-001) y contratos aplicables; registrar dependencias resueltas por incremento | Pendiente |
 | G3 validación interna | Cerrar incrementos sintéticos aplicables con CI, E2E y seguridad; registrar bloqueados | Pendiente |
 | G4 operación real | Catálogo, matrícula activa, OAuth real, proveedor correo, verificación manual, privacidad y derechos, roles y procedimientos; QA-M1-071/072 | Bloqueada |

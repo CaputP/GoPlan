@@ -35,3 +35,7 @@ Fuente: `GoPlan_M1_Paquete_Documental_v0.1.zip`, entrada `adr/ADR-0010-migracion
 Se conserva el estado aceptado y la fecha de preparación 2026-12-07 indicados por el paquete; no se inventa una fecha distinta de aprobación. La aceptación se limita a la decisión expresa: el diseño derivado requiere revisión. Este registro documental no habilita GP-DB-002 ni GP-ID-002–008, no instala herramientas ni aplica migraciones.
 
 Se conservan las puertas G0–G4 de D07: integrar documentos no autoriza implementación ni datos reales y no cierra GP-REQ-001, GP-TECH-001 ni M0/M1. Los comentarios sobre futuras entregas reflejan la secuencia de elaboración original; los enlaces anteriores señalan sus documentos complementarios en esta consolidación.
+
+## Implementación de GP-DB-002 en revisión
+
+G1 fue autorizada para esta historia. La versión fijada `9.0.1` usa el historial de `node-pg-migrate` con nombres que incluyen el checksum. Un bloqueo de sesión cubre la verificación del historial y la ejecución. El operador aprovisiona los esquemas de manera explícita tras el bootstrap y ejecuta las migraciones con una cuenta distinta de la API. `/ready` continúa comprobando PostGIS; la disponibilidad del esquema de producto se abordará con GP-ID-002. [Operación y recuperación](../../backend/README.md#migraciones-de-postgresql) · [Evidencia](../PROJECT_STATUS.md#gp-db-002)

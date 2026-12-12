@@ -92,7 +92,7 @@ El [backlog detallado D07 v0.1](design/m1/IMPLEMENTATION_BACKLOG.md) incorpora o
 
 | Candidato | Objetivo | Prioridad | Dependencias de ejecución de D07 | Estado |
 | --- | --- | --- | --- | --- |
-| GP-DB-002 | Migrador y permisos separados, sin tablas de negocio | Alta | GP-DB-001; ADR-0010 registrado; diseño y autorización técnica independiente (G1) | Backlog — candidato |
+| GP-DB-002 | Migrador y permisos separados, sin tablas de negocio | Alta | GP-DB-001; ADR-0010 registrado; diseño y autorización técnica independiente (G1) | Review |
 | GP-ID-002 | Persistencia inicial y autorización base | Alta | GP-DB-002 Done; alcance parcial M1 autorizado (G2); D04/D05 aplicables aceptados | Backlog — candidato |
 | GP-ID-003 | Intercambio Google, sesión propia y login Flutter | Alta | GP-ID-002; ADR-0011; contrato OAuth/sesión aplicable | Backlog — candidato |
 | GP-ID-004 | Perfil y catálogo universitario | Alta | GP-ID-002/003; campos, foto y reglas de edición aceptados | Backlog — candidato |
@@ -108,7 +108,7 @@ Las dependencias de cada fila se suman a las previas del padre; no las sustituye
 | Puerta | Condición de D07 | Estado |
 | --- | --- | --- |
 | G0 documentación | Incorporar D03–D07 y ADR-0010/0011, reconciliar SRS/matriz/backlog, revisar PR y CI | Pendiente |
-| G1 migraciones | Autorizar GP-DB-002 por separado, validar compatibilidad y diseño sin negocio | Pendiente |
+| G1 migraciones | Autorizar GP-DB-002 por separado, validar compatibilidad y diseño sin negocio | Autorizada para GP-DB-002; entrega en revisión |
 | G2 identidad sintética | Aprobar alcance parcial versionado M1 y contratos, registrar dependencias resueltas por incremento | Pendiente |
 | G3 validación interna | Completar incrementos sintéticos aplicables, CI, E2E y seguridad; registrar bloqueados | Pendiente |
 | G4 operación real | Resolver catálogo, matrícula activa, OAuth, correo, revisión manual, privacidad, derechos, roles y procedimientos; QA-M1-071/072 | Bloqueada |

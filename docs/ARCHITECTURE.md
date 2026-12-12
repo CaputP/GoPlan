@@ -37,7 +37,7 @@ Este endpoint comprueba que el proceso HTTP responde, incluso con PostgreSQL det
 
 Docker Compose ejecuta PostgreSQL con PostGIS y un volumen con nombre. La publicación del puerto se limita a `127.0.0.1`. NestJS usa `pg` con un pool y un rol de aplicación independiente. `GET /ready` responde `200` si puede consultar PostGIS y `503` si la base no está configurada, no responde o no tiene la extensión habilitada. [Guía de infraestructura](../infrastructure/README.md)
 
-La preparación actual usa SQL de bootstrap versionado. La app gestiona conexiones y comprobaciones de disponibilidad. Para futuras migraciones, ADR-0010 fija `node-pg-migrate`, SQL versionado y un rol separado del de ejecución. La validación de compatibilidad y la implementación requieren la autorización de GP-DB-002. [ADR-0008](adr/ADR-0008-acceso-sql-y-bootstrap-postgis.md) · [ADR-0010](adr/ADR-0010-migraciones-formales.md)
+El bootstrap versionado instala PostGIS. Con G1 autorizado para GP-DB-002, el operador aprovisiona `goplan_migrator` y aplica el SQL versionado mediante `node-pg-migrate` en un paso explícito. El historial vive en `goplan_migrations`; el esquema `goplan_data` tiene solo un marcador técnico en este incremento. NestJS usa `goplan_app` para las conexiones y las comprobaciones de disponibilidad. [ADR-0008](adr/ADR-0008-acceso-sql-y-bootstrap-postgis.md) · [ADR-0010](adr/ADR-0010-migraciones-formales.md) · [Operación del migrador](../backend/README.md#migraciones-de-postgresql)
 
 ## Integración de componentes · GP-INT-001
 
@@ -85,7 +85,7 @@ El backend valida sus variables al arrancar. Los ejemplos versionados describen 
 4. GP-MOB-001 integrado mediante el PR #7. Configuración, navegación y tema Flutter con pruebas, conservando la raíz.
 5. GP-INT-001 integrado mediante el PR #8 con evidencia conjunta de Flutter, NestJS y PostGIS.
 6. GP-DEV-001 integrado mediante el PR #9 con ambos workflows exitosos en `main`.
-7. Revisar el diseño de M1 y las puertas del backlog candidato. GP-DB-002 requiere autorización técnica propia. GP-ID-001 conserva GP-REQ-001 y GP-TECH-001 como dependencias. [Matriz de decisiones](requirements/DECISION_MATRIX.md#decisiones-para-iniciar-m1) · [Backlog de M1](design/m1/IMPLEMENTATION_BACKLOG.md)
+7. Revisar el diseño de M1 y las puertas del backlog candidato. G1 autoriza GP-DB-002 para el alcance técnico; su aceptación requiere revisión. GP-ID-001 conserva GP-REQ-001 y GP-TECH-001 como dependencias. [Matriz de decisiones](requirements/DECISION_MATRIX.md#decisiones-para-iniciar-m1) · [Backlog de M1](design/m1/IMPLEMENTATION_BACKLOG.md)
 8. Entregar el flujo vertical de dos usuarios: crear Plan, solicitar, aprobar y coordinar; verificar cupos, privacidad y acceso al chat.
 
 El cierre de las entregas técnicas deja M0 abierto mientras se revisa el alcance de producto en GP-REQ-001. Los ADR vigentes trazan el stack y el diagnóstico técnico. Las reglas de identidad y permisos del producto se acuerdan mediante requisitos y contratos revisados antes de implementar M1.

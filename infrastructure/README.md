@@ -86,7 +86,33 @@ Configurar el entorno local del backend según su propio README:
 | `DB_USER` | `goplan_app` |
 | `DB_PASSWORD` | El valor de `GOPLAN_DB_PASSWORD` con el que se creó el rol |
 
-La cuenta de aplicación no es la cuenta administradora. Los permisos de tablas y futuras migraciones se definirán cuando se incorpore el modelo de datos.
+La API se conecta como `goplan_app`. Los permisos por tabla se concederán explícitamente al incorporar el modelo de datos.
+
+## Preparar una base aislada para migraciones
+
+Desde `infrastructure/`, crea `.env.migrations` a partir de `.env.example`. Usa `POSTGRES_DB=goplan_migrations_lab`, `POSTGRES_PORT=0` y contraseñas locales distintas para el operador y la API. Exporta `GOPLAN_MIGRATOR_PASSWORD` desde tu gestor de secretos o la sesión local para crear el rol migrador. Usa un secreto distinto a las credenciales de Compose.
+
+```powershell
+$project = "goplan-migrations-lab-$([guid]::NewGuid().ToString('N').Substring(0, 12))"
+$lab = @('compose', '--project-name', $project, '--env-file', '.env.migrations', '-f', 'compose.yaml')
+docker @lab up -d --wait --wait-timeout 120 db
+Get-Content -Raw prepare-migrations.sql | docker @lab exec -T -e GOPLAN_MIGRATOR_PASSWORD db psql -X -v ON_ERROR_STOP=1 --single-transaction -U postgres -d goplan_migrations_lab -f -
+docker @lab port db 5432
+```
+
+Configura `MIGRATION_DATABASE_URL` para el puerto devuelto en `127.0.0.1` y aplica la migración desde el backend. El aprovisionamiento se ejecuta solo por solicitud del operador y también funciona después del bootstrap en volúmenes anteriores. La reaplicación conserva la contraseña existente. `goplan_migrator` es dueño de los esquemas técnicos y solo `goplan_app` recibe el permiso adicional de uso sobre `goplan_data`. El historial queda bajo el rol migrador. [Comandos del migrador](../backend/README.md#migraciones-de-postgresql)
+
+Para verificar una restauración, mantén el mismo proyecto y usa una base destino vacía. El respaldo de base conserva esquemas, propietarios y permisos de objetos. Si se restaura a otro clúster, el operador debe preparar primero los roles requeridos con las credenciales de ese entorno. En el laboratorio, guarda el dump binario en el contenedor para evitar conversiones de PowerShell.
+
+```powershell
+docker @lab exec -T db pg_dump -U postgres -d goplan_migrations_lab -Fc -f /tmp/goplan-lab.dump
+docker @lab exec -T db createdb -U postgres -T template0 goplan_migrations_restore
+docker @lab exec -T db pg_restore -U postgres -d goplan_migrations_restore --exit-on-error --single-transaction /tmp/goplan-lab.dump
+docker @lab exec -T db psql -X -U postgres -d goplan_migrations_restore -c 'SELECT PostGIS_Version(); SELECT name, run_on FROM goplan_migrations.pgmigrations ORDER BY id;'
+docker @lab down
+```
+
+La suite `npm run test:migrations` automatiza el ensayo con una fila sintética, verifica los permisos restaurados y vuelve a ejecutar el migrador sobre el historial restaurado. `down` retira el contenedor y la red y conserva el volumen del laboratorio.
 
 ## Comprobar recuperación y persistencia
 
