@@ -84,7 +84,7 @@ Estas filas orientan entregas futuras. Las subtareas autorizadas de GP-TECH-001 
 
 M6 identifica un área de entrega, no una autorización para posponer privacidad: GP-PRIV-001 es una dependencia temprana de mapa y Planes. La secuencia se ajustará al resolver requisitos y contratos.
 
-La habilitación de GP-ID-001 conserva las dependencias `GP-REQ-001` y `GP-TECH-001`. El [SRS v0.1](requirements/SRS.md) registra el alcance detallado de identidad para revisión. Quedan pendientes las decisiones operativas, el diseño de sesiones y autorización y el mecanismo de migraciones. [Decisiones para iniciar M1](requirements/DECISION_MATRIX.md#decisiones-para-iniciar-m1)
+La habilitación de GP-ID-001 conserva las dependencias `GP-REQ-001` y `GP-TECH-001`. El [SRS v0.1](requirements/SRS.md) registra el alcance detallado de identidad para revisión. Quedan pendientes las decisiones operativas y el diseño de los flujos públicos de sesión y autorización. [Decisiones para iniciar M1](requirements/DECISION_MATRIX.md#decisiones-para-iniciar-m1)
 
 ## Candidatos de implementación M1 (D07)
 
@@ -92,8 +92,8 @@ El [backlog detallado D07 v0.1](design/m1/IMPLEMENTATION_BACKLOG.md) incorpora o
 
 | Candidato | Objetivo | Prioridad | Dependencias de ejecución de D07 | Estado |
 | --- | --- | --- | --- | --- |
-| GP-DB-002 | Migrador y permisos separados, sin tablas de negocio | Alta | GP-DB-001; ADR-0010 registrado; diseño y autorización técnica independiente (G1) | Review |
-| GP-ID-002 | Persistencia inicial y autorización base | Alta | GP-DB-002 Done; alcance parcial M1 autorizado (G2); D04/D05 aplicables aceptados | Backlog — candidato |
+| GP-DB-002 | Migrador y permisos separados, sin tablas de negocio | Alta | GP-DB-001; ADR-0010 registrado; diseño y autorización técnica independiente (G1) | Done · [evidencia](PROJECT_STATUS.md#gp-db-002) |
+| GP-ID-002 | Persistencia inicial y autorización base | Alta | GP-DB-002 Done; alcance parcial M1 autorizado (G2); D04/D05 aplicables aceptados | Review · [evidencia](PROJECT_STATUS.md#gp-id-002) |
 | GP-ID-003 | Intercambio Google, sesión propia y login Flutter | Alta | GP-ID-002; ADR-0011; contrato OAuth/sesión aplicable | Backlog — candidato |
 | GP-ID-004 | Perfil y catálogo universitario | Alta | GP-ID-002/003; campos, foto y reglas de edición aceptados | Backlog — candidato |
 | GP-ID-005 | Verificación universitaria híbrida | Alta | GP-ID-004; política de dominio, correo y renovación aplicable | Backlog — candidato |
@@ -101,15 +101,15 @@ El [backlog detallado D07 v0.1](design/m1/IMPLEMENTATION_BACKLOG.md) incorpora o
 | GP-ID-007 | Elegibilidad, avisos, soporte y eliminación | Alta | GP-ID-005/006; reglas de permisos, avisos y derechos aceptadas | Backlog — candidato |
 | GP-ID-008 | Validación integrada Android y puerta de beta interna | Alta | GP-ID-002–007; evidencia CI y revisión de seguridad | Backlog — candidato |
 
-Las dependencias de cada fila se suman a las previas del padre; no las sustituyen. GP-ID-002–008 requieren alcance parcial M1 explícito y contratos aplicables aceptados. GP-DB-002 requiere autorización separada y no introduce tablas del producto. La aceptación de ADR-0010/0011 no hace Ready ninguna historia. M0, M1, GP-REQ-001 y el alcance restante de GP-TECH-001 siguen pendientes.
+Las dependencias de cada fila se suman a las del padre. G2 habilita GP-ID-002 exclusivamente con datos sintéticos conforme a las decisiones aprobadas. GP-ID-003–008 requieren sus autorizaciones y contratos aplicables. M0, M1, GP-REQ-001 y el alcance restante de GP-TECH-001 siguen pendientes. [Decisiones de GP-ID-002](DECISIONS.md#decisiones-aprobadas-para-gp-id-002)
 
 ### Puertas G0–G4
 
 | Puerta | Condición de D07 | Estado |
 | --- | --- | --- |
 | G0 documentación | Incorporar D03–D07 y ADR-0010/0011, reconciliar SRS/matriz/backlog, revisar PR y CI | Pendiente |
-| G1 migraciones | Autorizar GP-DB-002 por separado, validar compatibilidad y diseño sin negocio | Autorizada para GP-DB-002; entrega en revisión |
-| G2 identidad sintética | Aprobar alcance parcial versionado M1 y contratos, registrar dependencias resueltas por incremento | Pendiente |
+| G1 migraciones | Autorizar GP-DB-002 por separado, validar compatibilidad y diseño sin negocio | Cerrada para GP-DB-002 con el PR #12 integrado y CI de `main` aprobado |
+| G2 identidad sintética | Aprobar alcance parcial versionado M1 y contratos, registrar dependencias resueltas por incremento | Autorizada exclusivamente para GP-ID-002 con datos sintéticos |
 | G3 validación interna | Completar incrementos sintéticos aplicables, CI, E2E y seguridad; registrar bloqueados | Pendiente |
 | G4 operación real | Resolver catálogo, matrícula activa, OAuth, correo, revisión manual, privacidad, derechos, roles y procedimientos; QA-M1-071/072 | Bloqueada |
 

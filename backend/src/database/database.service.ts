@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { Pool } from 'pg';
+import type { PoolClient } from 'pg';
 import { DATABASE_CONFIG } from './database.config';
 import type { DatabaseEnvironment } from './database.config';
 
@@ -50,6 +51,30 @@ export class DatabaseService implements OnModuleDestroy {
     } catch {
       // The HTTP response must never expose database errors or credentials.
       return false;
+    }
+  }
+
+  async transaction<T>(
+    operation: (client: PoolClient) => Promise<T>,
+  ): Promise<T> {
+    if (!this.pool || this.closing)
+      throw new Error('Base de datos no disponible.');
+    const client = await this.pool.connect();
+    let discard = false;
+    try {
+      await client.query('BEGIN');
+      const result = await operation(client);
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      try {
+        await client.query('ROLLBACK');
+      } catch {
+        discard = true;
+      }
+      throw error;
+    } finally {
+      client.release(discard);
     }
   }
 

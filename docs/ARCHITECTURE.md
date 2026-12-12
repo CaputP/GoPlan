@@ -37,7 +37,9 @@ Este endpoint comprueba que el proceso HTTP responde, incluso con PostgreSQL det
 
 Docker Compose ejecuta PostgreSQL con PostGIS y un volumen con nombre. La publicación del puerto se limita a `127.0.0.1`. NestJS usa `pg` con un pool y un rol de aplicación independiente. `GET /ready` responde `200` si puede consultar PostGIS y `503` si la base no está configurada, no responde o no tiene la extensión habilitada. [Guía de infraestructura](../infrastructure/README.md)
 
-El bootstrap versionado instala PostGIS. Con G1 autorizado para GP-DB-002, el operador aprovisiona `goplan_migrator` y aplica el SQL versionado mediante `node-pg-migrate` en un paso explícito. El historial vive en `goplan_migrations`; el esquema `goplan_data` tiene solo un marcador técnico en este incremento. NestJS usa `goplan_app` para las conexiones y las comprobaciones de disponibilidad. [ADR-0008](adr/ADR-0008-acceso-sql-y-bootstrap-postgis.md) · [ADR-0010](adr/ADR-0010-migraciones-formales.md) · [Operación del migrador](../backend/README.md#migraciones-de-postgresql)
+El bootstrap versionado instala PostGIS. El operador aprovisiona `goplan_migrator` y aplica el SQL versionado mediante `node-pg-migrate` en un paso explícito. `goplan_migrations` conserva el historial. NestJS usa `goplan_app` y un solo pool. [ADR-0008](adr/ADR-0008-acceso-sql-y-bootstrap-postgis.md) · [ADR-0010](adr/ADR-0010-migraciones-formales.md) · [Operación del migrador](../backend/README.md#migraciones-de-postgresql)
+
+GP-ID-002 añade el esquema inicial de identidad en `goplan_data`. Los repositorios comprueban el esquema dentro de su transacción antes de operar. `/ready` comprueba PostGIS y `/health` indica que el proceso HTTP responde. El módulo expone servicios internos de persistencia para las historias de identidad posteriores. [Persistencia de identidad](../backend/README.md#persistencia-inicial-de-identidad)
 
 ## Integración de componentes · GP-INT-001
 
@@ -61,7 +63,7 @@ Cada PR de implementación registrará versiones y compatibilidad verificadas, e
 
 El borrador SRS v0.1 integrado en el PR #10 conserva GP-DEC-010 a GP-DEC-015. ADR-0011 registra sesiones propias opacas y revocables en PostgreSQL, con 24 h de inactividad y 7 días de vigencia absoluta. Google Sign-In y las verificaciones de universidad y edad conservan sus funciones separadas. [SRS v0.1](requirements/SRS.md) · [ADR-0011](adr/ADR-0011-sesiones-opacas.md)
 
-El SDD, el esquema físico, los contratos REST y los 72 casos de prueba se presentan para revisión. G1 requiere autorización separada para migraciones sin tablas de negocio. G2 requiere alcance parcial de M1 aprobado y contratos aplicables aceptados para cada incremento. G4 exige resolver las condiciones de operación real antes de tratar evidencias personales. [Diseño de M1](design/m1/README.md) · [Puertas G0–G4](design/m1/IMPLEMENTATION_BACKLOG.md#4-puertas-de-aprobación)
+El SDD, el esquema físico, los contratos REST y los 72 casos de prueba se presentan para revisión. G1 cerró con GP-DB-002. G2 habilita únicamente GP-ID-002 con datos sintéticos, bajo GP-DEC-016 a GP-DEC-021. G4 exige resolver las condiciones de operación real antes de tratar evidencias personales. [Diseño de M1](design/m1/README.md) · [Puertas G0–G4](design/m1/IMPLEMENTATION_BACKLOG.md#4-puertas-de-aprobación)
 
 ## Límites propuestos
 

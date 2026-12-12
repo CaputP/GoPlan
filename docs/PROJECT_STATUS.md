@@ -196,11 +196,13 @@ La base se recuperó en el mismo contenedor. NestJS y la app se mantuvieron en e
 
 La consolidación propone D03–D07 para G0 y registra los ADR-0010 y ADR-0011 ya ratificados por Dirección. D06 contiene 72 casos diseñados de M1 con estado `Not Run`. La matriz conserva `REF-01` a `REF-10` y `REQ-Q01` a `REQ-Q05`. Permanecen abiertos los detalles de diseño y operación y la especificación de M2 a M7. [Diseño de M1](design/m1/README.md) · [Matriz de decisiones](requirements/DECISION_MATRIX.md)
 
-**M0 y M1 siguen abiertos.** GP-TECH-001 conserva el trabajo de contratos y validación técnica. GP-ID-001 conserva sus dependencias de GP-REQ-001 y GP-TECH-001. GP-ID-002–008 permanecen en `Backlog`. G1 está autorizada exclusivamente para GP-DB-002. G2 exige aprobación de alcance parcial y contratos aplicables, G3 depende de la validación sintética y G4 sigue bloqueada para operar con datos reales. [Puertas G0–G4](design/m1/IMPLEMENTATION_BACKLOG.md#4-puertas-de-aprobación) · [Decisiones vigentes](DECISIONS.md#ratificaciones-técnicas-de-m1)
+**M0 y M1 siguen abiertos.** GP-TECH-001 conserva el trabajo de contratos y validación técnica. GP-ID-001 conserva sus dependencias de GP-REQ-001 y GP-TECH-001. G1 está cerrada tras la integración de GP-DB-002. G2 está autorizada exclusivamente para GP-ID-002 con datos sintéticos. GP-ID-003–008 permanecen en `Backlog`, G3 depende de la validación sintética y G4 sigue bloqueada para operar con datos reales. [Puertas G0–G4](design/m1/IMPLEMENTATION_BACKLOG.md#4-puertas-de-aprobación) · [Decisiones vigentes](DECISIONS.md#ratificaciones-técnicas-de-m1)
 
 ## GP-DB-002
 
-**Estado: Review.** Dirección técnica autorizó G1 para el migrador formal y los permisos de base de datos. La rama `feature/GP-DB-002-database-migrations` parte de `main` en `d13d78ddbd6f5fd503241eb0861b1bfacabfa636`, commit de integración del [PR #11](https://github.com/CaputP/GoPlan/pull/11). Este alcance técnico no incluye tablas de producto ni habilita GP-ID-002.
+**Estado: Done.** El [PR #12](https://github.com/CaputP/GoPlan/pull/12) integró el migrador formal y los permisos en `main` con el commit `e78e85fe6696e4849704a78afb0c1b764586f1c0`. En el commit final del PR, `67d4d91e9083d8cf318ae4ff5f73878ce955d4ff`, aprobaron ambos workflows, incluido el APK debug. Los dos workflows del merge en `main` también terminaron con `success`. [Backend del PR](https://github.com/CaputP/GoPlan/actions/runs/48983056883) · [Flutter del PR](https://github.com/CaputP/GoPlan/actions/runs/48983056912) · [Backend de main](https://github.com/CaputP/GoPlan/actions/runs/48988404549) · [Flutter de main](https://github.com/CaputP/GoPlan/actions/runs/48988404555)
+
+La rama de GP-DB-002 partió de `main` en `d13d78ddbd6f5fd503241eb0861b1bfacabfa636`, integración documental del [PR #11](https://github.com/CaputP/GoPlan/pull/11). La entrega de G1 se limitó al mecanismo técnico de migración, roles e historial.
 
 | Evento del PR #11 | Flutter CI | Backend CI |
 | --- | --- | --- |
@@ -259,3 +261,34 @@ El seguimiento amplía QA-M1-002 con dos escenarios de `npm run test:migrations`
 - Tras aplicar migraciones, se vuelve a ejecutar `prepare-migrations.sql` con un valor alternativo de `GOPLAN_MIGRATOR_PASSWORD`. Se comparan datos, propietarios, ACL e historial antes y después. Las conexiones nuevas siguen aceptando las credenciales originales de `goplan_app` y `goplan_migrator`, y PostgreSQL rechaza la contraseña alternativa con SQLSTATE `28P01`.
 
 La ejecución local del seguimiento aprobó los 12 escenarios y la suite de migraciones (13/13, 60,2 s en Node). Usó un proyecto Compose nuevo y conservó el volumen aislado `goplan-migration-qa-acaa60c29f7b_postgres_data`. También pasaron `npm test` (96/96), `npm run test:database` (1/1 en otro proyecto Compose aislado), `npm run lint`, `npm run typecheck` y `npm run format:check`. [Checks del PR #12](https://github.com/CaputP/GoPlan/pull/12/checks)
+
+## GP-ID-002
+
+**Estado: Review.** G2 autoriza exclusivamente este incremento con datos sintéticos y las decisiones GP-DEC-016 a GP-DEC-021. La rama `feature/GP-ID-002-identity-persistence` parte del merge del PR #12. [Decisiones ratificadas](DECISIONS.md#decisiones-aprobadas-para-gp-id-002) · [Criterios de implementación](design/m1/IMPLEMENTATION_BACKLOG.md#gp-id-002--persistencia-inicial-y-autorización-base)
+
+La migración versionada añade `users`, `google_identities`, `profiles`, `universities`, `university_domains` y `sessions` en `goplan_data`. Los repositorios comparten el pool de NestJS y usan un cliente por transacción. PostgreSQL aplica las restricciones de integridad y los permisos de tabla y columna. La única autorización de escritura en cuentas existentes es sobre `updated_at`, necesaria para el bloqueo de fila en los cambios sensibles. El catálogo permanece de solo lectura para la API.
+
+Los repositorios comprueban internamente el marcador, los tipos de columnas, las claves requeridas y permisos de lectura de la versión de identidad. Un esquema ausente o incompatible detiene la operación de identidad. `/health` continúa indicando actividad del proceso y `/ready` disponibilidad de PostGIS.
+
+### Evidencia de persistencia en PostgreSQL
+
+`npm run test:migrations` pasó **25/25** (44,1 s en Node). Incluye 12 subpruebas de migraciones, aprovisionamiento, ACL, restauración y caída de BD, 12 subpruebas de identidad y el resultado de la suite. Utilizó PostgreSQL/PostGIS en un proyecto Compose aislado. El volumen de prueba `goplan-migration-qa-535383788edd_postgres_data` quedó conservado.
+
+| Caso | Resultado local | Variante diferida |
+| --- | --- | --- |
+| QA-M1-012 | Dos altas concurrentes para el mismo subject resolvieron una cuenta y una identidad sin filas huérfanas. La restricción única rechazó un duplicado. | Intercambio Google y emisión de sesión desde login. |
+| QA-M1-013 | Dos subjects con un correo coincidente conservaron cuentas distintas. El cambio de correo del mismo subject conservó la cuenta y el perfil. | Reevaluación de una verificación dependiente del correo. |
+| QA-M1-014 y 062 | PostgreSQL almacenó el digest SHA-256 de 32 bytes. Rechazó duplicados y digests de longitud incorrecta. El volcado sintético de sesiones incluyó el digest y omitió la credencial. | Respuestas y registros de login y revisión, token Google como Bearer y tratamiento real de evidencias. |
+| QA-M1-015 | El repositorio rechazó credenciales malformadas, desconocidas y revocadas. | `GET /v1/me`, HTTP 401 y `WWW-Authenticate`. |
+| QA-M1-016 y 017 | Pasaron las variantes anterior, exacta y posterior de los límites de 24 h y 168 h. La actividad no extendió el máximo absoluto ni reactivó sesiones vencidas. | Respuestas HTTP de operaciones protegidas. |
+| QA-M1-020 | La actividad y la revocación de sesión se probaron con bloqueos reales en ambos órdenes. | Carrera con una operación de negocio protegida y flujo de suspensión. |
+| QA-M1-024 | La persistencia rechazó campos protegidos o desconocidos y mantuvo el estado de cuenta, perfil y elegibilidad. | PATCH público y contrato HTTP 400. |
+| QA-M1-052 | Pasó la matriz de cuenta, perfil y dos verificaciones. Un perfil completo en BD siguió sin elegibilidad al carecer de aprobaciones. | Lectura de verificaciones efectivas y permisos de operaciones sociales. |
+
+El fallo al insertar una identidad revirtió la cuenta provisional. Se probaron las claves foráneas, restricciones, denegación de DDL y el acceso limitado del rol de ejecución. Al renombrar una clave de sesión en la base aislada, el repositorio rechazó el esquema antes de escribir y ambos endpoints conservaron su respuesta. Tras restaurar la clave, la comprobación interna volvió a aprobar.
+
+### Regresión QA-M1-070
+
+- Backend: `npm ci --prefer-offline`, `npm run lint`, `npm run typecheck`, `npm run format:check`, compilación y `npm test` (96/96) aprobados. `npm run test:database` aprobó PostGIS y `/ready` en otro proyecto aislado que solo tenía el bootstrap.
+- Flutter 3.47.2/Dart 3.13.2: `flutter pub get --enforce-lockfile`, `dart format --output=none --set-exit-if-changed lib test`, `flutter analyze --no-pub`, `flutter test --no-pub` (26/26) y `flutter build apk --debug --no-pub` aprobados. SHA-256 del APK local `c39fc40209142060d7debaa3d4ecbc3801c67aabe41e28631d1f5e2f1f367eea`.
+- GitHub Actions para el commit de GP-ID-002 queda pendiente del PR manual. La suite existente de Backend CI ejecutará las nuevas pruebas mediante `npm run test:migrations`.

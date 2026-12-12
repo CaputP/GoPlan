@@ -1,6 +1,6 @@
 # GoPlan — Registro de decisiones
 
-Actualización: **2026-12-07**.
+Actualización: **2026-12-12**.
 
 Dirección técnica (usuario) ratificó las decisiones base en la solicitud de correcciones de GP-BASE-001. Se registran como **aceptadas**, separando su aprobación arquitectónica del estado del código. La ratificación no acepta la historia, no acredita funcionalidades ni sustituye las validaciones posteriores.
 
@@ -68,8 +68,23 @@ Dirección técnica aportó en el paquete M1 v0.1 el registro de estas ratificac
 
 | ADR | Decisión aceptada | Pendiente de revisión o autorización |
 | --- | --- | --- |
-| [ADR-0010](adr/ADR-0010-migraciones-formales.md) | `node-pg-migrate`, SQL versionado y rol de migración separado del rol de ejecución. | Compatibilidad, privilegios concretos, despliegue y recuperación. G1 requiere autorización separada de GP-DB-002 con alcance técnico sin tablas de negocio. |
+| [ADR-0010](adr/ADR-0010-migraciones-formales.md) | `node-pg-migrate`, SQL versionado y rol de migración separado del rol de ejecución. | GP-DB-002 completó G1 con alcance técnico. La operación en entornos reales se decide por separado. [Evidencia de GP-DB-002](PROJECT_STATUS.md#gp-db-002) |
 | [ADR-0011](adr/ADR-0011-sesiones-opacas.md) | Sesiones propias opacas y revocables en PostgreSQL, con 24 h de inactividad y 7 días de vigencia absoluta. | Contrato de sesión, revocación y concurrencia concretas. La ausencia de refresh propio es una derivación D que requiere revisión. |
+
+### Decisiones aprobadas para GP-ID-002
+
+Dirección técnica ratificó las seis decisiones en el chat de Dirección y volvió a confirmar su aprobación en la solicitud de GP-ID-002. Se comprobó que sus identificadores estaban libres en el registro y en la documentación de GoPlan antes de incorporarlos. [00 — GoPlan | Dirección y Arquitectura](https://chatgpt.com/c/6ac1c8cd-5838-83e9-9e38-3fbaad3dc457)
+
+| ID | Decisión aprobada | Alcance |
+| --- | --- | --- |
+| GP-DEC-016 | Autorización parcial G2 | Implementar GP-ID-002 exclusivamente con datos sintéticos. |
+| GP-DEC-017 | Esquema PostgreSQL | Usar `goplan_data`, preparado en GP-DB-002. |
+| GP-DEC-018 | Integridad relacional y restricciones | Usar UUID, claves foráneas y restricciones `CHECK` y `UNIQUE` conforme al diccionario físico de D04 aplicable a GP-ID-002. |
+| GP-DEC-019 | Identidad estable mediante Google `sub` | Identificar una cuenta por el proveedor y su `subject`. La coincidencia de correo no autoriza unir cuentas. |
+| GP-DEC-020 | Denegación de acceso social por defecto | Exigir ambas verificaciones antes de habilitar participación social. |
+| GP-DEC-021 | Persistencia segura de sesiones | Persistir únicamente el digest SHA-256 de la credencial opaca y aplicar la expiración y la revocación de ADR-0011. |
+
+Las sesiones referencian la cuenta y el perfil referencia la universidad. Las decisiones ratificadas habilitan la persistencia inicial y la política base. Los contratos públicos, las verificaciones y la operación con datos reales conservan sus puertas de aprobación. [Modelo de datos D04](design/m1/DATA_MODEL.md#4-diccionario-físico-propuesto) · [Alcance de GP-ID-002](design/m1/IMPLEMENTATION_BACKLOG.md#gp-id-002--persistencia-inicial-y-autorización-base)
 
 ### Reconciliaciones y puntos abiertos del paquete
 
@@ -77,7 +92,7 @@ Dirección técnica aportó en el paquete M1 v0.1 el registro de estas ratificac
 - D05 clasificaba como A la ausencia de refresh propio y D04 la incluía entre las ratificaciones. La clasificación D se alinea con D06 §14. Workspace es una ruta adicional P en D05 frente al inventario inicial de D03. [Contratos candidatos](design/m1/API_CONTRACTS.md) · [Plan de pruebas](design/m1/TEST_PLAN.md)
 - La renovación universitaria cada seis meses se mantiene ratificada. Las reglas de cálculo de calendario y la ventana de renovación, los límites de OTP, los roles de revisión, la evidencia admisible y el flujo de foto requieren aprobación específica.
 - El diseño de correo carece de outbox persistente. La recuperación duradera y las garantías de entrega requieren una decisión. Una cola administrativa solo permite revisar la operación con datos sintéticos mientras falten modalidad, titularidad, privilegios, retención y eliminación para evidencias reales. [Diseño de datos](design/m1/DATA_MODEL.md) · [Pendientes de D07](design/m1/IMPLEMENTATION_BACKLOG.md#6-contradicciones-y-decisiones-pendientes-de-consolidación)
-- D07 sitúa GP-ID-005 antes de GP-ID-006 y GP-ID-007, que aportan la revisión manual y la ejecución de avisos. Antes de autorizar G2 debe acordarse qué casos pueden acreditarse con el incremento de GP-ID-005. La secuencia y las dependencias de D07 se conservan. [Backlog de M1](design/m1/IMPLEMENTATION_BACKLOG.md#2-secuencia-y-dependencias)
+- D07 sitúa GP-ID-005 antes de GP-ID-006 y GP-ID-007, que aportan la revisión manual y la ejecución de avisos. Antes de autorizar GP-ID-005 debe acordarse qué casos pueden acreditarse con ese incremento. [Backlog de M1](design/m1/IMPLEMENTATION_BACKLOG.md#2-secuencia-y-dependencias)
 
 ## Control de cambios
 

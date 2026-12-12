@@ -83,6 +83,12 @@ El migrador valida las sumas y compara los nombres, que incluyen el checksum, co
 
 Si una migración pendiente falla, PostgreSQL revierte los cambios y los registros de aplicación de esa transacción. Corrige el archivo pendiente y vuelve a calcular su checksum antes de reintentar. Ante divergencia de un archivo aplicado, recupera el artefacto original desde Git y comprueba el historial. Ante divergencia del esquema, conserva el respaldo y el historial para revisión. Ensaya la restauración en otra base aislada siguiendo la guía de infraestructura.
 
+### Persistencia inicial de identidad
+
+GP-ID-002 añade una migración de identidad a ese catálogo. Aplícala con `migrations:up` en la base aislada antes de usar los repositorios internos. Las cuentas se resuelven por par proveedor/subject y las sesiones guardan solo el digest SHA-256. La vigencia se comprueba antes de registrar actividad: 24 horas desde el último uso exitoso o 168 horas desde la emisión. El rol de aplicación mantiene acceso de solo lectura al catálogo, y tiene permisos por columna para identidad, perfil y sesión.
+
+El módulo comprueba internamente la compatibilidad del esquema de identidad antes de ejecutar transacciones. `/health` y `/ready` conservan sus contratos. La política de acceso social exige cuenta habilitada, perfil completo y ambas verificaciones vigentes. Este incremento todavía carece de una fuente de verificaciones, así que el repositorio deniega elegibilidad. Las pruebas usan exclusivamente identidades y dominios sintéticos.
+
 ## Verificar
 
 Ejecuta estos comandos desde `backend/`:
