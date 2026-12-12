@@ -93,15 +93,15 @@ El [backlog detallado D07 v0.1](design/m1/IMPLEMENTATION_BACKLOG.md) incorpora o
 | Candidato | Objetivo | Prioridad | Dependencias de ejecución de D07 | Estado |
 | --- | --- | --- | --- | --- |
 | GP-DB-002 | Migrador y permisos separados, sin tablas de negocio | Alta | GP-DB-001; ADR-0010 registrado; diseño y autorización técnica independiente (G1) | Done · [evidencia](PROJECT_STATUS.md#gp-db-002) |
-| GP-ID-002 | Persistencia inicial y autorización base | Alta | GP-DB-002 Done; alcance parcial M1 autorizado (G2); D04/D05 aplicables aceptados | Review · [evidencia](PROJECT_STATUS.md#gp-id-002) |
-| GP-ID-003 | Intercambio Google, sesión propia y login Flutter | Alta | GP-ID-002; ADR-0011; contrato OAuth/sesión aplicable | Backlog — candidato |
+| GP-ID-002 | Persistencia inicial y autorización base | Alta | GP-DB-002 Done; alcance parcial M1 autorizado (G2); D04/D05 aplicables aceptados | Done · [evidencia](PROJECT_STATUS.md#gp-id-002) |
+| GP-ID-003 | Intercambio Google, sesión propia y login Flutter | Alta | GP-ID-002; ADR-0011; contrato OAuth/sesión aplicable | In Progress · Etapa 1: preparación Android y OAuth |
 | GP-ID-004 | Perfil y catálogo universitario | Alta | GP-ID-002/003; campos, foto y reglas de edición aceptados | Backlog — candidato |
 | GP-ID-005 | Verificación universitaria híbrida | Alta | GP-ID-004; política de dominio, correo y renovación aplicable | Backlog — candidato |
 | GP-ID-006 | Edad manual, revisión y auditoría | Alta | GP-ID-004; componentes compartidos coordinados con GP-ID-005; roles y procedimiento sintético | Backlog — candidato |
 | GP-ID-007 | Elegibilidad, avisos, soporte y eliminación | Alta | GP-ID-005/006; reglas de permisos, avisos y derechos aceptadas | Backlog — candidato |
 | GP-ID-008 | Validación integrada Android y puerta de beta interna | Alta | GP-ID-002–007; evidencia CI y revisión de seguridad | Backlog — candidato |
 
-Las dependencias de cada fila se suman a las del padre. G2 habilita GP-ID-002 exclusivamente con datos sintéticos conforme a las decisiones aprobadas. GP-ID-003–008 requieren sus autorizaciones y contratos aplicables. M0, M1, GP-REQ-001 y el alcance restante de GP-TECH-001 siguen pendientes. [Decisiones de GP-ID-002](DECISIONS.md#decisiones-aprobadas-para-gp-id-002)
+Las dependencias de cada fila se suman a las del padre. G2 habilitó GP-ID-002 exclusivamente con datos sintéticos conforme a las decisiones aprobadas. En GP-ID-003, el trabajo autorizado de esta entrega comprende la preparación de Android y OAuth. Las etapas posteriores de GP-ID-003 y GP-ID-004–008 requieren sus autorizaciones y contratos aplicables. M0, M1, GP-REQ-001 y el alcance restante de GP-TECH-001 siguen pendientes. [Decisiones de GP-ID-002](DECISIONS.md#decisiones-aprobadas-para-gp-id-002)
 
 ### Puertas G0–G4
 

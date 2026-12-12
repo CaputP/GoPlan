@@ -106,7 +106,7 @@ Los subprocesos de arranque agotaron el límite inicial de 8 s. El límite de la
 
 Se inició el AVD `Small_Phone` en segundo plano. ADB confirmó `emulator-5554` con Android 9. `flutter run -d emulator-5554 --no-resident` compiló el APK de depuración en 256,4 s de Gradle. Se interrumpió el comando al quedar esperando durante la instalación.
 
-El APK se transfirió mediante `adb -s emulator-5554 install --no-streaming -r -t build/app/outputs/flutter-apk/app-debug.apk`. `adb shell pm path com.example.goplan` confirmó el paquete instalado. `adb shell am start -W -n com.example.goplan/.MainActivity` devolvió `timeout` en la espera inicial. Después, `dumpsys activity activities` confirmó `MainActivity` en primer plano, `logcat` registró `Displayed` a los 19,917 s y `uiautomator dump` confirmó la pantalla `Flutter Demo Home Page`, el contador en `0` y la acción `Increment`.
+El APK se transfirió mediante `adb -s emulator-5554 install --no-streaming -r -t build/app/outputs/flutter-apk/app-debug.apk`. `adb shell pm path com.example.goplan` confirmó el paquete instalado con el identificador Android histórico de esta prueba. `adb shell am start -W -n com.example.goplan/.MainActivity` devolvió `timeout` en la espera inicial. Después, `dumpsys activity activities` confirmó `MainActivity` en primer plano, `logcat` registró `Displayed` a los 19,917 s y `uiautomator dump` confirmó la pantalla `Flutter Demo Home Page`, el contador en `0` y la acción `Increment`.
 
 **Resultado:** arranque y render inicial verificados en el emulador. La compilación informó una advertencia de compatibilidad entre versiones de XML del SDK de Android.
 
@@ -142,7 +142,7 @@ En GP-MOB-001 la ruta `/diagnostico` consultaba `GET /health` mediante Dio al so
 | `flutter test --no-pub` | Código 0. 22 pruebas aprobadas: 19 de configuración y cliente HTTP, 3 de widgets para navegación y diagnóstico. |
 | `flutter analyze --no-pub` | Código 0. `No issues found!` |
 | `flutter build apk --debug --no-pub` | Código 0. Gradle completó `assembleDebug` en 379,5 s en la primera compilación y en 70,7 s para el APK final, en `build/app/outputs/flutter-apk/app-debug.apk`. |
-| `adb -s emulator-5554 install --no-streaming -r -t build/app/outputs/flutter-apk/app-debug.apk` | `Success` con el APK final de 203900952 bytes. `pm path` confirmó la instalación y `am start` abrió `com.example.goplan/.MainActivity`. |
+| `adb -s emulator-5554 install --no-streaming -r -t build/app/outputs/flutter-apk/app-debug.apk` | `Success` con el APK final de 203900952 bytes. `pm path` confirmó la instalación y `am start` abrió `com.example.goplan/.MainActivity`, con el identificador Android histórico de esta prueba. |
 | Emulador `Small_Phone`, Android 9 (API 28) | Se observó el inicio, se abrió el diagnóstico y `KEYCODE_BACK` volvió a la pantalla inicial. |
 | `adb -s emulator-5554 reverse tcp:3000 tcp:31823` y **Comprobar API** | El servicio NestJS real respondió `HTTP/1.1 200 OK` a `GET /health` en `127.0.0.1:31823`. El emulador accedió por `http://localhost:3000/health` y mostró «API disponible». |
 
@@ -196,7 +196,7 @@ La base se recuperó en el mismo contenedor. NestJS y la app se mantuvieron en e
 
 La consolidación propone D03–D07 para G0 y registra los ADR-0010 y ADR-0011 ya ratificados por Dirección. D06 contiene 72 casos diseñados de M1 con estado `Not Run`. La matriz conserva `REF-01` a `REF-10` y `REQ-Q01` a `REQ-Q05`. Permanecen abiertos los detalles de diseño y operación y la especificación de M2 a M7. [Diseño de M1](design/m1/README.md) · [Matriz de decisiones](requirements/DECISION_MATRIX.md)
 
-**M0 y M1 siguen abiertos.** GP-TECH-001 conserva el trabajo de contratos y validación técnica. GP-ID-001 conserva sus dependencias de GP-REQ-001 y GP-TECH-001. G1 está cerrada tras la integración de GP-DB-002. G2 está autorizada exclusivamente para GP-ID-002 con datos sintéticos. GP-ID-003–008 permanecen en `Backlog`, G3 depende de la validación sintética y G4 sigue bloqueada para operar con datos reales. [Puertas G0–G4](design/m1/IMPLEMENTATION_BACKLOG.md#4-puertas-de-aprobación) · [Decisiones vigentes](DECISIONS.md#ratificaciones-técnicas-de-m1)
+**M0 y M1 siguen abiertos.** GP-TECH-001 conserva el trabajo de contratos y validación técnica. GP-ID-001 conserva sus dependencias de GP-REQ-001 y GP-TECH-001. G1 está cerrada tras la integración de GP-DB-002. G2 habilitó GP-ID-002 exclusivamente con datos sintéticos. GP-ID-003 está en `In Progress` para la preparación de Android y OAuth de la etapa 1. GP-ID-004–008 permanecen en `Backlog`. G3 depende de la validación sintética y G4 sigue bloqueada para operar con datos reales. [Puertas G0–G4](design/m1/IMPLEMENTATION_BACKLOG.md#4-puertas-de-aprobación) · [Decisiones vigentes](DECISIONS.md#ratificaciones-técnicas-de-m1)
 
 ## GP-DB-002
 
@@ -264,7 +264,7 @@ La ejecución local del seguimiento aprobó los 12 escenarios y la suite de migr
 
 ## GP-ID-002
 
-**Estado: Review.** G2 autoriza exclusivamente este incremento con datos sintéticos y las decisiones GP-DEC-016 a GP-DEC-021. La rama `feature/GP-ID-002-identity-persistence` parte del merge del PR #12. [Decisiones ratificadas](DECISIONS.md#decisiones-aprobadas-para-gp-id-002) · [Criterios de implementación](design/m1/IMPLEMENTATION_BACKLOG.md#gp-id-002--persistencia-inicial-y-autorización-base)
+**Estado: Done.** El [PR #13](https://github.com/CaputP/GoPlan/pull/13) se integró en `main` el 12 de diciembre de 2026 con el commit `3bab97ec295eba04659a7f8d3a0a8c655930865d`. G2 habilitó exclusivamente la persistencia inicial con datos sintéticos bajo las decisiones GP-DEC-016 a GP-DEC-021. [Decisiones ratificadas](DECISIONS.md#decisiones-aprobadas-para-gp-id-002) · [Criterios de implementación](design/m1/IMPLEMENTATION_BACKLOG.md#gp-id-002--persistencia-inicial-y-autorización-base)
 
 La migración versionada añade `users`, `google_identities`, `profiles`, `universities`, `university_domains` y `sessions` en `goplan_data`. Los repositorios comparten el pool de NestJS y usan un cliente por transacción. PostgreSQL aplica las restricciones de integridad y los permisos de tabla y columna. La única autorización de escritura en cuentas existentes es sobre `updated_at`, necesaria para el bloqueo de fila en los cambios sensibles. El catálogo permanece de solo lectura para la API.
 
@@ -291,10 +291,36 @@ El fallo al insertar una identidad revirtió la cuenta provisional. Se probaron 
 
 - Backend: `npm ci --prefer-offline`, `npm run lint`, `npm run typecheck`, `npm run format:check`, compilación y `npm test` (96/96) aprobados. `npm run test:database` aprobó PostGIS y `/ready` en otro proyecto aislado que solo tenía el bootstrap.
 - Flutter 3.47.2/Dart 3.13.2: `flutter pub get --enforce-lockfile`, `dart format --output=none --set-exit-if-changed lib test`, `flutter analyze --no-pub`, `flutter test --no-pub` (26/26) y `flutter build apk --debug --no-pub` aprobados. SHA-256 del APK local `c39fc40209142060d7debaa3d4ecbc3801c67aabe41e28631d1f5e2f1f367eea`.
-- GitHub Actions para el commit de GP-ID-002 queda pendiente del PR manual. La suite existente de Backend CI ejecutará las nuevas pruebas mediante `npm run test:migrations`.
+- GitHub Actions aprobó Backend y Flutter en los dos eventos del [PR #13](https://github.com/CaputP/GoPlan/pull/13). En ambos eventos, Backend aprobó 96/96 pruebas, PostGIS 1/1 y migraciones e identidad 32/32. Flutter completó el análisis sin hallazgos, aprobó 26/26 pruebas y compiló el APK debug.
+
+| Evento | Commit | Backend CI | Flutter CI |
+| --- | --- | --- | --- |
+| `pull_request` | `07ab8b24cb700f0470b5c207dc7d43625a37f845` | [49014542053](https://github.com/CaputP/GoPlan/actions/runs/49014542053) | [49014542054](https://github.com/CaputP/GoPlan/actions/runs/49014542054) |
+| `push` en `main` | `3bab97ec295eba04659a7f8d3a0a8c655930865d` | [49015424630](https://github.com/CaputP/GoPlan/actions/runs/49015424630) | [49015424601](https://github.com/CaputP/GoPlan/actions/runs/49015424601) |
 
 ### Seguimiento del comprobador de esquema
 
 La suite altera y restaura siete variantes en PostgreSQL 18.7 aislado: retirada de `NOT NULL`, debilitamiento de `CHECK`, cambio de columnas de `UNIQUE`, y cambios de destino, acción de borrado, validación o disparadores de una clave foránea. Las sustituciones de restricciones conservan el nombre original. Cada variante comprueba que los repositorios de identidad y sesión rechazan escrituras, que los datos quedan intactos y que las escrituras vuelven a funcionar al restaurar el esquema. La regresión HTTP comprueba `/health` y `/ready` con el esquema de identidad incompatible.
 
 Reproducción desde `backend/` con Docker Compose disponible: `npm run test:migrations`. La ampliación pasó **32/32**. También pasaron `npm test` (96/96), `npm run test:database` (1/1 en una base aislada con solo bootstrap), `npm run lint`, `npm run typecheck` y `npm run format:check`.
+
+## GP-ID-003
+
+**Estado: In Progress.** La rama `feature/GP-ID-003-google-auth` parte de `main` en `3bab97ec295eba04659a7f8d3a0a8c655930865d`. La etapa prepara la configuración Android y documenta el registro futuro de los clientes OAuth. La ratificación de GP-DEC-022 a GP-DEC-027 está registrada; sus enunciados están pendientes de transcripción desde la tarjeta original. [Registro de decisiones](DECISIONS.md#ratificación-para-gp-id-003) · [Guía Android y OAuth](design/m1/ANDROID_OAUTH.md)
+
+El APK debug incorpora `pe.goplan.app` y la actividad `pe.goplan.app.MainActivity`. La consulta pública en Google Play devolvió HTTP 404 y la API de registro sin credenciales devolvió HTTP 403. La disponibilidad global sigue sin confirmarse. [Ficha consultada](https://play.google.com/store/apps/details?id=pe.goplan.app&hl=es&gl=PE) · [API de estado de registro](https://developer.android.com/developer-verification/guides/check-registration-status)
+
+### Verificaciones locales
+
+Se usaron Flutter 3.47.2, Dart 3.13.2 y el JBR de Android Studio instalado. `signingReport` se ejecutó en `android/`; los comandos Flutter y Dart, en la raíz.
+
+| Comando | Resultado observado |
+| --- | --- |
+| `flutter pub get --enforce-lockfile --offline` | Lockfile resuelto con la caché existente. |
+| `gradlew.bat :app:signingReport --offline --console=plain` | Correcto. Se obtuvieron las huellas públicas SHA-1 y SHA-256 del certificado debug existente. `release` informa `Config: debug`. |
+| `dart format --output=none --set-exit-if-changed lib test` | 13 archivos verificados, 0 cambios. |
+| `flutter analyze --no-pub` y `flutter test --no-pub` | Sin hallazgos de análisis y 26/26 pruebas aprobadas. |
+| `flutter build apk --debug --no-pub` | APK generado. SHA-256 del archivo: `ce98b92d055e0905d6c507fff36a15ac8f02dc5f99457d2c7206a71420622773`. |
+| `aapt dump badging` y `apksigner verify --print-certs` | Confirmaron paquete, actividad y ambas huellas del certificado del APK. El almacén debug existente conservó su fecha de modificación. |
+
+Las huellas del certificado y el procedimiento de configuración están en la [guía de OAuth](design/m1/ANDROID_OAUTH.md#certificado-debug). El CI de esta etapa se ejecutará al abrir el PR manual.

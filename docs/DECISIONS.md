@@ -86,6 +86,21 @@ Dirección técnica ratificó las seis decisiones en el chat de Dirección y vol
 
 Las sesiones referencian la cuenta y el perfil referencia la universidad. Las decisiones ratificadas habilitan la persistencia inicial y la política base. Los contratos públicos, las verificaciones y la operación con datos reales conservan sus puertas de aprobación. [Modelo de datos D04](design/m1/DATA_MODEL.md#4-diccionario-físico-propuesto) · [Alcance de GP-ID-002](design/m1/IMPLEMENTATION_BACKLOG.md#gp-id-002--persistencia-inicial-y-autorización-base)
 
+### Ratificación para GP-ID-003
+
+Dirección técnica aprobó expresamente los seis identificadores en el chat de Dirección y reiteró la aprobación en la solicitud de preparación de Android y OAuth. Los identificadores estaban libres en la documentación del repositorio. La lista de propuestas aparece en un componente del chat cuyos textos no fueron accesibles en el extracto de la conversación. Falta incorporar el enunciado aprobado de cada decisión. [00 — GoPlan | Dirección y Arquitectura](https://chatgpt.com/c/6ac1c8cd-5838-83e9-9e38-3fbaad3dc457)
+
+| ID | Ratificación | Enunciado aprobado |
+| --- | --- | --- |
+| GP-DEC-022 | Confirmada | Pendiente de recuperar de la fuente. |
+| GP-DEC-023 | Confirmada | Pendiente de recuperar de la fuente. |
+| GP-DEC-024 | Confirmada | Pendiente de recuperar de la fuente. |
+| GP-DEC-025 | Confirmada | Pendiente de recuperar de la fuente. |
+| GP-DEC-026 | Confirmada | Pendiente de recuperar de la fuente. |
+| GP-DEC-027 | Confirmada | Pendiente de recuperar de la fuente. |
+
+La solicitud de la etapa 1 ordena adoptar `pe.goplan.app` como identificador Android, verificar su disponibilidad hasta donde permitan las fuentes, obtener las huellas públicas del certificado de depuración existente y documentar la futura configuración OAuth. La etapa abarca preparación y validación local de Android. [Estado de GP-ID-003](PROJECT_STATUS.md#gp-id-003)
+
 ### Reconciliaciones y puntos abiertos del paquete
 
 - D03 aún presentaba como propuestas las decisiones de migración y sesión. La edición las alinea con los ADR aceptados y conserva los detalles derivados para revisión.
