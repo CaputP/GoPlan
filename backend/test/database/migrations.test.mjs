@@ -20,6 +20,7 @@ import pg from 'pg';
 import { applyMigrations } from '../../scripts/migration-runner.mjs';
 import { createApp } from '../../dist/app.js';
 import { testIdentityCases } from './identity-cases.mjs';
+import { testAuthCases } from './auth-cases.mjs';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const runner = new URL('../../scripts/migration-runner.mjs', import.meta.url)
@@ -76,7 +77,7 @@ async function until(check, label, timeout = 15000) {
 
 test(
   'GP-DB-002 isolated migration acceptance',
-  { timeout: 360000 },
+  { timeout: 420000 },
   async (t) => {
     const project = `goplan-migration-qa-${randomBytes(6).toString('hex')}`;
     const folder = await mkdtemp(join(tmpdir(), 'goplan-migrations-qa-'));
@@ -837,5 +838,26 @@ test(
       },
     );
     await testIdentityCases(t, { application, admin, appPool, exec });
+    await testAuthCases(t, {
+      admin,
+      stopDatabase: async () =>
+        success(
+          await compose('stop', '--timeout', '10', 'db'),
+          'auth database stop',
+        ),
+      startDatabase: async () =>
+        success(
+          await compose(
+            'up',
+            '-d',
+            '--wait',
+            '--wait-timeout',
+            '120',
+            '--no-recreate',
+            'db',
+          ),
+          'auth database restart',
+        ),
+    });
   },
 );

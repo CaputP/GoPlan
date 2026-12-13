@@ -1,6 +1,6 @@
 # Estado de GoPlan
 
-Última actualización del 12 de diciembre de 2026 en `CaputP/GoPlan`.
+Última actualización del 13 de diciembre de 2026 en `CaputP/GoPlan`.
 
 ## M0 · Base técnica
 
@@ -306,7 +306,7 @@ Reproducción desde `backend/` con Docker Compose disponible: `npm run test:migr
 
 ## GP-ID-003
 
-**Estado: In Progress.** La rama `feature/GP-ID-003-google-auth` parte de `main` en `3bab97ec295eba04659a7f8d3a0a8c655930865d`. La etapa prepara la configuración Android y documenta el registro futuro de los clientes OAuth. La ratificación de GP-DEC-022 a GP-DEC-027 está registrada; sus enunciados están pendientes de transcripción desde la tarjeta original. [Registro de decisiones](DECISIONS.md#ratificación-para-gp-id-003) · [Guía Android y OAuth](design/m1/ANDROID_OAUTH.md)
+**Estado: In Progress.** La rama `feature/GP-ID-003-google-auth` parte de `main` en `3bab97ec295eba04659a7f8d3a0a8c655930865d`. La preparación Android se verificó en `41e8f670a49724379adefcad22a02adf300f93f9`. Dirección técnica creó los clientes Android y Web de desarrollo y proporcionó los enunciados ratificados de GP-DEC-022 a GP-DEC-027. [Registro de decisiones](DECISIONS.md#ratificación-para-gp-id-003) · [Guía Android y OAuth](design/m1/ANDROID_OAUTH.md)
 
 El APK debug incorpora `pe.goplan.app` y la actividad `pe.goplan.app.MainActivity`. La consulta pública en Google Play devolvió HTTP 404 y la API de registro sin credenciales devolvió HTTP 403. La disponibilidad global sigue sin confirmarse. [Ficha consultada](https://play.google.com/store/apps/details?id=pe.goplan.app&hl=es&gl=PE) · [API de estado de registro](https://developer.android.com/developer-verification/guides/check-registration-status)
 
@@ -324,3 +324,29 @@ Se usaron Flutter 3.47.2, Dart 3.13.2 y el JBR de Android Studio instalado. `sig
 | `aapt dump badging` y `apksigner verify --print-certs` | Confirmaron paquete, actividad y ambas huellas del certificado del APK. El almacén debug existente conservó su fecha de modificación. |
 
 Las huellas del certificado y el procedimiento de configuración están en la [guía de OAuth](design/m1/ANDROID_OAUTH.md#certificado-debug). El CI de esta etapa se ejecutará al abrir el PR manual.
+
+### Implementación con pruebas sintéticas
+
+El backend incorpora `POST /v1/auth/google`, `POST /v1/auth/logout` y `GET /v1/me`. El intercambio valida el token en la composición sintética y resuelve la cuenta por proveedor y `sub`. La creación de cuenta, la emisión de sesión y la lectura del perfil de respuesta se confirman juntas. `/v1/me` mantiene bloqueadas la cuenta y la sesión mientras comprueba vigencia, lee el perfil propio y confirma la actividad. Las cuentas suspendidas o en eliminación no reciben sesiones. El servidor mantiene la denegación social.
+
+Flutter incorpora la pantalla `/acceso` basada en el marco oficial **MVP / 04 Welcome** y protege `/cuenta` con Riverpod y go_router. La credencial se guarda en almacenamiento seguro vinculada a la URL de la API. La restauración y reanudación consultan al servidor. El cliente limpia el estado anterior al perder la sesión y evita reenviar credenciales mediante redirecciones. [Marco oficial de Figma](https://www.figma.com/design/l1lrXdPijHe8V6vEz4CfFY?node-id=8-32)
+
+La composición normal de ambos componentes mantiene Google deshabilitado, aun con Client ID configurados. GP-DEC-027 mantiene pendiente aprobar y validar el desafío de un solo uso antes de habilitar OAuth real. [Procedimiento local y propuesta de replay](design/m1/ANDROID_OAUTH.md#google-auth-platform-para-el-entorno-de-desarrollo)
+
+El transporte de identidad en Web queda deshabilitado porque el adaptador XHR de Dio sigue redirecciones. El cliente móvil fija la URL de la API y rechaza redirecciones en solicitudes con credenciales. La comparación visual a 390 × 844 usó un render del widget de acceso con Inter y los dos SVG oficiales. La etiqueta de la acción se adaptó a «Continuar con Google». El emulador quedó `unauthorized` en ADB, por lo que la restauración con el almacén nativo se mantiene pendiente de prueba en dispositivo.
+
+### Evidencia de validación sintética
+
+| Casos | Variantes comprobadas |
+| --- | --- |
+| QA-M1-009–011 | Intercambio HTTP con JWT sintético firmado, perfil inicial incompleto, rechazos por firma y claims, y respuesta `503` sin alta al fallar la fuente de certificados. |
+| QA-M1-012–015 | Altas concurrentes para el mismo `sub`, correos coincidentes sin fusión, cambio de correo, cuentas restringidas, digest de sesión, separación entre ID token y Bearer de GoPlan, y rechazo de credenciales ausentes, malformadas, desconocidas o duplicadas. La reevaluación de verificaciones vinculadas al correo queda pendiente de su historia. |
+| QA-M1-016–020 | Límites exactos de 24 h y 168 h, logout idempotente con otra sesión intacta, fallo y recuperación de PostgreSQL durante logout, y `/v1/me` concurrente con revocación en ambos órdenes de bloqueo. |
+| QA-M1-021 | Repeticiones sintéticas mantuvieron una cuenta y sesiones independientes. La verificación de nonce fresco y consumo único queda pendiente de la propuesta de replay. |
+| QA-M1-063, 065–067 | Cancelación, éxito sintético y timeout de intercambio sin repetición automática, respuestas `401`, `403`, `429` con `Retry-After` y `503`, restauración con consulta a API, cambio de usuario, ruta de cuenta protegida, separación de credenciales por backend y rechazo de redirecciones. |
+| QA-M1-070 | `npm ci --prefer-offline`, lint, tipos, formato, compilación y `npm test` **97/97**. `npm run test:database` **1/1** y `npm run test:migrations` **43/43** con PostgreSQL/PostGIS aislado. Flutter resolvió el lockfile con `flutter pub get --enforce-lockfile --offline`, comprobó el formato, analizó sin hallazgos y pasó **39/39** pruebas. El CI en GitHub queda pendiente del PR manual. |
+| QA-M1-071 | Pendiente de aprobación del protocolo de replay y prueba controlada con Google real. |
+
+La primera ejecución ampliada detectó una solicitud de prueba sin la cabecera `Host` y alcanzó el límite de tiempo del conjunto en ese entorno. Se corrigió la solicitud y se ajustó el límite del conjunto a 420 s, dentro del límite de 8 min del paso de CI. Las comprobaciones de estado, identidad y migraciones anteriores se conservan.
+
+`flutter build apk --debug --no-pub` generó el APK `pe.goplan.app` con minSdk 24. SHA-256 del APK `a4e0267985333f1051af231e15c5a6e34cf445196b94166caefbe0153952d274`. `aapt dump xmltree` confirmó `allowBackup=false` y las referencias a las dos reglas. La inspección del APK confirmó que contiene ambos XML de exclusión.

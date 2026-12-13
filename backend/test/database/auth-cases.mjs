@@ -1,0 +1,521 @@
+import assert from 'node:assert/strict';
+import {
+  createHash,
+  generateKeyPairSync,
+  randomBytes,
+  sign,
+} from 'node:crypto';
+import { request as httpRequest } from 'node:http';
+import { Module } from '@nestjs/common';
+import { APP_FILTER, NestFactory } from '@nestjs/core';
+import { NodeAdapter } from '@nestjs/platform-node';
+import {
+  AuthController,
+  AuthTransportFilter,
+} from '../../dist/auth/auth.controller.js';
+import { AuthService } from '../../dist/auth/auth.service.js';
+import {
+  GOOGLE_TOKEN_VERIFIER,
+  GoogleIdTokenVerifier,
+} from '../../dist/auth/google-token-verifier.js';
+import { IdentityModule } from '../../dist/identity/identity.module.js';
+import { SessionRepository } from '../../dist/identity/session.repository.js';
+import { queueBehindLock } from './identity-cases.mjs';
+
+const webId = 'fixture-web.apps.googleusercontent.com';
+const androidId = 'fixture-android.apps.googleusercontent.com';
+const encode = (json) =>
+  Buffer.from(JSON.stringify(json)).toString('base64url');
+const sha = (token) => createHash('sha256').update(token).digest();
+const hour = 60 * 60 * 1000;
+
+async function errorCode(response, status, code) {
+  assert.equal(response.status, status);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  const body = await response.json();
+  assert.deepEqual(Object.keys(body), ['error']);
+  assert.deepEqual(Object.keys(body.error).sort(), [
+    'code',
+    'message',
+    'requestId',
+  ]);
+  assert.equal(body.error.code, code);
+  assert.match(body.error.requestId, /^[0-9a-f-]{36}$/);
+}
+
+export async function testAuthCases(t, { admin, stopDatabase, startDatabase }) {
+  const keys = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const otherKeys = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const certificates = {
+    fixture: keys.publicKey.export({ format: 'pem', type: 'spki' }),
+  };
+  let certsAvailable = true;
+  const verifier = new GoogleIdTokenVerifier(webId, androidId, async () => {
+    if (!certsAvailable)
+      throw new Error('Off-line fixture certificates unavailable');
+    return certificates;
+  });
+  class SyntheticAuthModule {}
+  Module({
+    imports: [IdentityModule],
+    providers: [
+      AuthService,
+      { provide: GOOGLE_TOKEN_VERIFIER, useValue: verifier },
+      { provide: APP_FILTER, useClass: AuthTransportFilter },
+    ],
+    controllers: [AuthController],
+  })(SyntheticAuthModule);
+
+  const app = await NestFactory.create(SyntheticAuthModule, new NodeAdapter(), {
+    logger: false,
+    rawBody: true,
+    abortOnError: false,
+  });
+  t.after(() => app.close());
+  await app.listen(0, '127.0.0.1');
+  const base = await app.getUrl();
+  const sessions = app.get(SessionRepository);
+
+  const tokenFor = (
+    sub,
+    overrides = {},
+    privateKey = keys.privateKey,
+    header = {},
+  ) => {
+    const now = Math.floor(Date.now() / 1000);
+    const data = [
+      encode({ kid: 'fixture', typ: 'JWT', alg: 'RS256', ...header }),
+      encode({
+        iss: 'https://accounts.google.com',
+        aud: webId,
+        azp: androidId,
+        iat: now - 5,
+        exp: now + 600,
+        sub: 'synthetic:auth:' + sub,
+        email: 'identity@example.invalid',
+        email_verified: true,
+        ...overrides,
+      }),
+    ].join('.');
+    return (
+      data +
+      '.' +
+      sign('RSA-SHA256', Buffer.from(data), privateKey).toString('base64url')
+    );
+  };
+  const request = (path, options = {}) =>
+    fetch(base + path, { signal: AbortSignal.timeout(10000), ...options });
+  const getMeRaw = (headers, body) =>
+    new Promise((resolve, reject) => {
+      const request = httpRequest(
+        base + '/v1/me',
+        {
+          headers: ['Host', new URL(base).host, ...headers],
+          signal: AbortSignal.timeout(10000),
+        },
+        async (response) => {
+          try {
+            const chunks = [];
+            for await (const chunk of response) chunks.push(chunk);
+            resolve(
+              new Response(Buffer.concat(chunks), {
+                status: response.statusCode,
+                headers: response.headers,
+              }),
+            );
+          } catch (error) {
+            reject(error);
+          }
+        },
+      );
+      request.on('error', reject);
+      request.end(body);
+    });
+  const login = (idToken) =>
+    request('/v1/auth/google', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken }),
+    });
+  const me = (accessToken) =>
+    request('/v1/me', { headers: { Authorization: 'Bearer ' + accessToken } });
+  const logout = (accessToken) =>
+    request('/v1/auth/logout', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + accessToken },
+    });
+  const exchange = async (subject, overrides = {}) => {
+    const response = await login(tokenFor(subject, overrides));
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    return response.json();
+  };
+  const activity = async (token) =>
+    (
+      await admin.query(
+        'SELECT last_seen_at, revoked_at, absolute_expires_at FROM goplan_data.sessions WHERE token_digest = $1',
+        [sha(token)],
+      )
+    ).rows[0];
+  const totalIdentities = async () =>
+    (
+      await admin.query(
+        'SELECT count(*)::integer AS total FROM goplan_data.google_identities',
+      )
+    ).rows[0].total;
+
+  await t.test(
+    'QA-M1-009 and 014 exchange issues only an opaque session for an incomplete profile',
+    async () => {
+      const googleToken = tokenFor('incomplete', {
+        name: 'Untrusted display name',
+        hd: 'example.invalid',
+        picture: 'https://example.invalid/avatar.png',
+      });
+      const response = await login(googleToken);
+      assert.equal(response.status, 200);
+      const session = await response.json();
+      assert.equal(session.tokenType, 'Bearer');
+      assert.equal(session.sessionScope, 'normal');
+      assert.equal(session.idleTimeoutSeconds, 86400);
+      assert.equal(
+        Date.parse(session.absoluteExpiresAt) -
+          Date.parse(session.me.serverTime),
+        168 * hour,
+      );
+      assert.equal(/^[A-Za-z0-9_-]{43}$/.test(session.accessToken), true);
+      assert.equal(session.me.administrativeStatus, 'enabled');
+      assert.equal(session.me.profileComplete, false);
+      assert.deepEqual(session.me.profile, {
+        givenNames: null,
+        familyNames: null,
+        loginEmail: 'identity@example.invalid',
+        photoRef: null,
+        universityId: null,
+        career: null,
+        birthDate: null,
+        semester: null,
+        bio: null,
+      });
+      assert.equal(session.me.capabilities.socialEligible, false);
+      assert.equal(session.me.capabilities.discoverAuthorized, false);
+      assert.equal(
+        session.me.verifications.university.effectiveStatus,
+        'not_started',
+      );
+      assert.equal(session.me.verifications.age.effectiveStatus, 'not_started');
+      assert.equal(JSON.stringify(session).includes('synthetic:auth:'), false);
+      assert.equal(JSON.stringify(session).includes('hostedDomain'), false);
+      assert.equal(JSON.stringify(session).includes(googleToken), false);
+      const { rows } = await admin.query(
+        'SELECT user_id, token_digest FROM goplan_data.sessions WHERE token_digest = $1',
+        [sha(session.accessToken)],
+      );
+      assert.deepEqual(rows, [
+        { user_id: session.me.id, token_digest: sha(session.accessToken) },
+      ]);
+      const own = await me(session.accessToken);
+      assert.equal(own.status, 200);
+      assert.equal(own.headers.get('cache-control'), 'no-store');
+      const ownBody = await own.text();
+      assert.equal(ownBody.includes(session.accessToken), false);
+      assert.equal(JSON.parse(ownBody).id, session.me.id);
+      await errorCode(await me(googleToken), 401, 'SESSION_INVALID');
+    },
+  );
+
+  await t.test(
+    'QA-M1-010 rejects bad signature, issuer, audience, expiry, subject, email and presenter',
+    async () => {
+      const before = await totalIdentities();
+      const now = Math.floor(Date.now() / 1000);
+      const invalidTokens = [
+        tokenFor('signature', {}, otherKeys.privateKey),
+        tokenFor('issuer', { iss: 'https://example.invalid' }),
+        tokenFor('audience', { aud: 'foreign.apps.googleusercontent.com' }),
+        tokenFor('expired', { iat: now - 200, exp: now - 1 }),
+        tokenFor('subject', { sub: undefined }),
+        tokenFor('blank-subject', { sub: ' ' }),
+        tokenFor('email-missing', { email: undefined }),
+        tokenFor('email-malformed', { email: 'malformed-email' }),
+        tokenFor('email-unverified', { email_verified: false }),
+        tokenFor('presenter', { azp: 'foreign.apps.googleusercontent.com' }),
+        tokenFor('presenter-malformed', { azp: null }),
+        tokenFor('algorithm', {}, keys.privateKey, { alg: 'none' }),
+        'malformed',
+      ];
+      for (const idToken of invalidTokens) {
+        await errorCode(await login(idToken), 401, 'GOOGLE_TOKEN_INVALID');
+      }
+      assert.equal(await totalIdentities(), before);
+    },
+  );
+
+  await t.test(
+    'validates auth body, JSON shape, duplicate fields, content type and size',
+    async () => {
+      const body = (value, contentType = 'application/json') =>
+        request('/v1/auth/google', {
+          method: 'POST',
+          headers: { 'Content-Type': contentType },
+          body: value,
+        });
+      for (const malformed of [
+        '{}',
+        '[]',
+        '{"idToken":42}',
+        '{"idToken":"value","role":"admin"}',
+        '{"idToken":"first","idToken":"second"}',
+      ]) {
+        await errorCode(await body(malformed), 400, 'VALIDATION_ERROR');
+      }
+      const secret = 'should-never-appear-in-parser-errors';
+      const syntaxError = await body(`{"idToken":"${secret}"`);
+      assert.equal((await syntaxError.clone().text()).includes(secret), false);
+      await errorCode(syntaxError, 400, 'VALIDATION_ERROR');
+      await errorCode(
+        await body('{}', 'text/plain'),
+        415,
+        'UNSUPPORTED_MEDIA_TYPE',
+      );
+      await errorCode(
+        await body(JSON.stringify({ idToken: 'A'.repeat(32 * 1024) })),
+        413,
+        'PAYLOAD_TOO_LARGE',
+      );
+    },
+  );
+
+  await t.test(
+    'QA-M1-011 certificate outage denies the exchange before writes',
+    async () => {
+      const before = await totalIdentities();
+      certsAvailable = false;
+      try {
+        await errorCode(
+          await login(tokenFor('google-unavailable')),
+          503,
+          'SERVICE_UNAVAILABLE',
+        );
+        assert.equal(await totalIdentities(), before);
+      } finally {
+        certsAvailable = true;
+      }
+    },
+  );
+
+  await t.test(
+    'QA-M1-012 and 021 concurrent synthetic retries retain one account and distinct sessions',
+    async () => {
+      const before = await totalIdentities();
+      const idToken = tokenFor('concurrent');
+      const [firstResponse, secondResponse] = await queueBehindLock(
+        admin,
+        ['LOCK TABLE goplan_data.users IN SHARE MODE'],
+        'INSERT INTO goplan_data.users%',
+        [() => login(idToken), () => login(idToken)],
+      );
+      assert.equal(firstResponse.status, 200);
+      assert.equal(secondResponse.status, 200);
+      const [first, second] = await Promise.all([
+        firstResponse.json(),
+        secondResponse.json(),
+      ]);
+      assert.equal(first.me.id, second.me.id);
+      assert.equal(first.accessToken !== second.accessToken, true);
+      assert.equal(await totalIdentities(), before + 1);
+      const { rows } = await admin.query(
+        `SELECT (SELECT count(*) FROM goplan_data.users u
+                 WHERE NOT EXISTS (SELECT FROM goplan_data.google_identities i WHERE i.user_id = u.id))::int AS orphan,
+              (SELECT count(*) FROM goplan_data.sessions WHERE user_id = $1)::int AS sessions`,
+        [first.me.id],
+      );
+      assert.deepEqual(rows, [{ orphan: 0, sessions: 2 }]);
+    },
+  );
+
+  await t.test(
+    'QA-M1-013 uses subject across email changes and denies restricted accounts',
+    async () => {
+      const first = await exchange('email-first');
+      const second = await exchange('email-second');
+      assert.notEqual(first.me.id, second.me.id);
+      const refreshed = await exchange('email-first', {
+        email: 'updated@example.invalid',
+        azp: undefined,
+      });
+      assert.equal(refreshed.me.id, first.me.id);
+      assert.equal(refreshed.me.profile.loginEmail, 'updated@example.invalid');
+      assert.equal(refreshed.me.capabilities.socialEligible, false);
+      const countSessions = async () =>
+        (
+          await admin.query(
+            'SELECT count(*)::integer AS total FROM goplan_data.sessions WHERE user_id = $1',
+            [first.me.id],
+          )
+        ).rows[0].total;
+      const before = await countSessions();
+      for (const state of ['suspended', 'deletion_requested', 'deleted']) {
+        await admin.query(
+          'UPDATE goplan_data.users SET administrative_status = $1 WHERE id = $2',
+          [state, first.me.id],
+        );
+        await errorCode(
+          await login(tokenFor('email-first')),
+          409,
+          'ACCOUNT_UNAVAILABLE',
+        );
+        await errorCode(await me(first.accessToken), 401, 'SESSION_INVALID');
+        assert.equal(await countSessions(), before);
+      }
+    },
+  );
+
+  await t.test(
+    'QA-M1-015 and 018 challenge invalid sessions and revoke only the current one',
+    async () => {
+      const missing = await request('/v1/me');
+      assert.equal(missing.headers.get('www-authenticate'), 'Bearer');
+      await errorCode(missing, 401, 'AUTH_REQUIRED');
+      for (const token of [
+        'malformed',
+        randomBytes(32).toString('base64url'),
+      ]) {
+        const response = await me(token);
+        assert.equal(response.headers.get('www-authenticate'), 'Bearer');
+        await errorCode(response, 401, 'SESSION_INVALID');
+      }
+      const first = await exchange('logout');
+      const second = await exchange('logout');
+      const before = await activity(first.accessToken);
+      await errorCode(
+        await getMeRaw(
+          [
+            'Authorization',
+            'Bearer ' + first.accessToken,
+            'Content-Type',
+            'application/json',
+            'Content-Length',
+            '2',
+          ],
+          '{}',
+        ),
+        400,
+        'VALIDATION_ERROR',
+      );
+      const duplicated = await getMeRaw([
+        'Authorization',
+        'Bearer ' + first.accessToken,
+        'Authorization',
+        'Bearer ' + second.accessToken,
+      ]);
+      assert.equal(duplicated.headers.get('www-authenticate'), 'Bearer');
+      await errorCode(duplicated, 401, 'SESSION_INVALID');
+      assert.deepEqual(await activity(first.accessToken), before);
+      const logoutResponse = await logout(first.accessToken);
+      assert.equal(logoutResponse.status, 204);
+      assert.equal(await logoutResponse.text(), '');
+      assert.equal((await logout(first.accessToken)).status, 204);
+      assert.equal(
+        (await logout(randomBytes(32).toString('base64url'))).status,
+        204,
+      );
+      await errorCode(await me(first.accessToken), 401, 'SESSION_INVALID');
+      assert.equal((await me(second.accessToken)).status, 200);
+    },
+  );
+
+  for (const [caseId, limit] of [
+    ['016', 24],
+    ['017', 168],
+  ]) {
+    await t.test(
+      `QA-M1-${caseId} exact session expiry boundary is enforced by GET /me`,
+      async (caseTest) => {
+        const account = await exchange('boundary-' + caseId);
+        const start = Date.now() - 180 * hour;
+        caseTest.mock.timers.enable({ apis: ['Date'], now: start });
+        for (const offset of [-1, 0, 1]) {
+          const token = await sessions.issue(account.me.id, new Date(start));
+          assert.ok(token);
+          if (limit === 168) {
+            await admin.query(
+              'UPDATE goplan_data.sessions SET last_seen_at = $2 WHERE token_digest = $1',
+              [sha(token), new Date(start + 167 * hour)],
+            );
+          }
+          const before = await activity(token);
+          const instant = start + limit * hour + offset;
+          caseTest.mock.timers.setTime(instant);
+          const result = await me(token);
+          if (offset < 0) {
+            assert.equal(result.status, 200);
+            assert.equal(
+              (await activity(token)).last_seen_at.getTime(),
+              instant,
+            );
+          } else {
+            await errorCode(result, 401, 'SESSION_INVALID');
+            assert.deepEqual(await activity(token), before);
+          }
+          assert.equal(
+            (await activity(token)).absolute_expires_at.getTime(),
+            start + 168 * hour,
+          );
+        }
+      },
+    );
+  }
+
+  await t.test(
+    'QA-M1-020 serializes protected profile and logout in both lock orders',
+    async () => {
+      for (const logoutFirst of [true, false]) {
+        const session = await exchange('race-' + logoutFirst);
+        const get = () => me(session.accessToken);
+        const revoke = () => logout(session.accessToken);
+        const [first, second] = await queueBehindLock(
+          admin,
+          [
+            'SELECT id FROM goplan_data.users WHERE id = $1 FOR NO KEY UPDATE',
+            [session.me.id],
+          ],
+          'SELECT administrative_status FROM goplan_data.users%',
+          logoutFirst ? [revoke, get] : [get, revoke],
+        );
+        const [ownResponse, logoutResponse] = logoutFirst
+          ? [second, first]
+          : [first, second];
+        assert.equal(logoutResponse.status, 204);
+        if (logoutFirst) await errorCode(ownResponse, 401, 'SESSION_INVALID');
+        else assert.equal(ownResponse.status, 200);
+        await errorCode(await me(session.accessToken), 401, 'SESSION_INVALID');
+      }
+    },
+  );
+
+  await t.test(
+    'QA-M1-019 fails closed during a database outage without claiming remote logout',
+    async () => {
+      const session = await exchange('db-outage');
+      try {
+        await stopDatabase();
+        await errorCode(
+          await logout(session.accessToken),
+          503,
+          'SERVICE_UNAVAILABLE',
+        );
+        await errorCode(
+          await me(session.accessToken),
+          503,
+          'SERVICE_UNAVAILABLE',
+        );
+      } finally {
+        await startDatabase();
+      }
+      assert.equal((await me(session.accessToken)).status, 200);
+      assert.equal((await logout(session.accessToken)).status, 204);
+      await errorCode(await me(session.accessToken), 401, 'SESSION_INVALID');
+    },
+  );
+}

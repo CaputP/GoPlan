@@ -1,7 +1,7 @@
 # GoPlan — Documento 05: Contratos API REST de identidad
 
 **Código:** GP-API-CONTRACT-001 | **Versión:** 0.1 | **Fecha:** 2026-12-06\
-**Estado:** especificación de diseño propuesta para revisión; no implementada.\
+**Estado:** los tres endpoints iniciales están ratificados para GP-ID-003 por GP-DEC-027. Las demás rutas conservan su estado de propuesta.\
 **Ámbito:** M1 — Identidad y verificación.\
 **Historias:** GP-REQ-001, GP-TECH-001, GP-ID-001 y desglose candidato GP-ID-002–008.\
 **Fuentes:** [GP-SRS-001 v0.1](../../requirements/SRS.md) (PR #10, `e7031ad7c3b8255906d428a87792e287f081536e`), [GP-SDD-001 v0.1](SDD.md), [GP-DAT-001 v0.1](DATA_MODEL.md), GP-DEC-010–015 y ADR-0008. Esta consolidación registra [ADR-0010](../../adr/ADR-0010-migraciones-formales.md) y [ADR-0011](../../adr/ADR-0011-sesiones-opacas.md) con el alcance ratificado en Dirección.
@@ -120,9 +120,9 @@ Respuesta 200 tanto al crear como al recuperar cuenta:
 
 El ID token debe tener firma, emisor, audiencia, expiración y `sub` válidos; validar `azp` cuando proceda y los atributos de correo necesarios para el perfil. No aceptar nombre/foto/rol como campos de este cuerpo. Identidad estable por `(google,sub)` con UNIQUE y alta transaccional. Nunca fusionar cuentas por email. Si el correo de acceso cambia, reevaluar pruebas dependientes y no actualizar datos de perfil modificados por usuario sin autorización. La protección de replay/nonce se debe concretar y probar con el SDK antes de operación real. Si falla verificación criptográfica: 401; dependencia necesaria inaccesible: 503; si la cuenta no puede recuperarse por estado de eliminación, resolver según política aprobada (409 genérico). No crear automáticamente una cuenta nueva desde tombstone sin decisión de derechos.
 
-Para suspendida/eliminación solicitada se propone emitir tras reautenticación Google una sesión `restricted` con RestrictedMeDto y permisos únicamente de derechos/soporte/logout; las demás sesiones se revocan según política. La modalidad debe ratificarse antes de habilitar soporte real. Cuenta eliminada no inicia sesión; disponer de canal de derechos externo. No elevar sesión restricted a normal sin nueva autenticación.
+GP-DEC-026 impide emitir sesiones para una cuenta suspendida, en eliminación o eliminada durante este incremento. El intercambio devuelve `409 ACCOUNT_UNAVAILABLE` sin detallar el estado. El soporte restringido y su DTO conservan su estado de propuesta.
 
-Token aleatorio >=256 bits generado criptográficamente; almacenar digest SHA-256 único, nunca token en claro. No persistir tokens Google. Vence al llegar a 24 h desde última actividad exitosa o 168 h desde emisión, lo que ocurra primero, o por revocación. En cada operación protegida comprobar ambas condiciones antes de actualizar `last_seen_at`; no resucitar sesión vencida. La vida absoluta no se amplía. No existe refresh token GoPlan en MVP como diseño derivado (D), pendiente de ratificación según D06 §14; no es una aprobación independiente de ADR-0011. Los timestamps del servidor son autoridad. No reautenticar silenciosamente con credenciales vencidas por medio de endpoints de prueba. Adaptador Google falso exclusivo de tests, sin flags/bypass en binario de producción. Si respuesta de login se pierde, repetir con Google puede emitir otra sesión del mismo usuario; no promete sesión única ni repetir token, aplicar límites y documentar limpieza de sesiones abandonadas.
+Token aleatorio >=256 bits generado criptográficamente; almacenar digest SHA-256 único, nunca token en claro. No persistir tokens Google. Vence al llegar a 24 h desde última actividad exitosa o 168 h desde emisión, lo que ocurra primero, o por revocación. En cada operación protegida comprobar ambas condiciones antes de actualizar `last_seen_at`; no resucitar sesión vencida. La vida absoluta no se amplía. GP-DEC-023 ratifica la nueva autenticación al vencimiento sin refresh token propio. Los timestamps del servidor son autoridad. Los adaptadores sintéticos existen solo en la composición de pruebas. GP-DEC-027 mantiene OAuth real cerrado hasta validar replay. Tras una respuesta ambigua del login, el cliente evita reintentos automáticos del POST.
 
 ### 5.2 POST /v1/auth/logout
 
@@ -132,7 +132,7 @@ Bearer, cuerpo vacío. 204 y revocar sesión actual; si token bien formado ya fu
 
 ### 6.1 GET /v1/me
 
-Bearer normal o restricted. Sin parámetros. 200 MeDto o RestrictedMeDto según alcance. Calcular perfil y verificaciones en servidor, considerando reloj actual, universidad declarada y restricciones administrativas; 401 sesión inválida. El cliente recarga al regresar de verificación, al reanudar app o ante un 403 relevante. No incluir perfiles de otros usuarios.
+Bearer de sesión normal en GP-ID-003. Sin parámetros. Devuelve `200 MeDto` o `401 SESSION_INVALID` si la sesión no está vigente o la cuenta ya no está habilitada. El servidor valida la sesión y lee el perfil propio dentro de la misma transacción. Las verificaciones aún no tienen fuente de datos en este incremento y la elegibilidad social permanece denegada. El cliente vuelve a comprobar la sesión al restaurar o reanudar la app.
 
 ### 6.2 PATCH /v1/me/profile
 
@@ -292,6 +292,6 @@ Fuente: `GoPlan_M1_Paquete_Documental_v0.1.zip`, entrada `GoPlan_D05_Contratos_A
 
 [SRS vigente](../../requirements/SRS.md) · [SDD](SDD.md) · [D04](DATA_MODEL.md) · [D05](API_CONTRACTS.md) · [D06](TEST_PLAN.md) · [D07](IMPLEMENTATION_BACKLOG.md) · [ADR-0010](../../adr/ADR-0010-migraciones-formales.md) · [ADR-0011](../../adr/ADR-0011-sesiones-opacas.md)
 
-Se conservan versión, fecha, identificadores y estado propuesto del original. Se aclara ausencia de refresh propio como D conforme a D06 §14; en D04 se evita extender la columna de decisión A a ese detalle. Renovación cada seis meses permanece A; el cálculo calendario y sus límites siguen D/P. Las rutas Workspace, valores OTP, roles, modalidad/evidencia de revisión, foto propia, ventanas de renovación y calendario siguen pendientes. No se ejecutaron SQL, comandos ni pruebas del documento.
+Se conservan versión, fecha e identificadores del original. La consolidación inicial clasificó la ausencia de refresh propio como D conforme a D06 §14. El registro posterior de GP-DEC-023 y GP-DEC-027 se refleja en §5. Renovación cada seis meses permanece A y el cálculo calendario y sus límites siguen D/P. Las rutas Workspace, valores OTP, roles, modalidad/evidencia de revisión, foto propia y ventanas de renovación siguen pendientes. La evidencia de implementación se registra en PROJECT_STATUS.md.
 
 Se conservan las puertas G0–G4 de D07: integrar documentos no autoriza implementación ni datos reales y no cierra GP-REQ-001, GP-TECH-001 ni M0/M1. Los comentarios sobre futuras entregas reflejan la secuencia de elaboración original; los enlaces anteriores señalan sus documentos complementarios en esta consolidación.

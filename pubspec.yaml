@@ -36,6 +36,7 @@ dependencies:
   cupertino_icons: ^1.0.8
   dio: ^5.11.1
   flutter_riverpod: ^3.5.0
+  flutter_secure_storage: 11.2.0
   flutter_svg: ^2.5.1
   go_router: ^18.1.5
 
@@ -62,6 +63,8 @@ flutter:
   uses-material-design: true
   assets:
     - assets/brand/goplan-isotype.svg
+    - assets/brand/goplan-welcome-isotype.svg
+    - assets/brand/goplan-welcome-visual.svg
     - assets/fonts/OFL-Inter.txt
   fonts:
     - family: Inter

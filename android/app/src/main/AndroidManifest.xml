@@ -1,6 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
     <application
+        android:allowBackup="false"
+        android:fullBackupContent="@xml/goplan_backup_rules"
+        android:dataExtractionRules="@xml/goplan_data_extraction_rules"
         android:label="GoPlan"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

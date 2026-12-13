@@ -4,7 +4,12 @@ import type { PoolClient } from 'pg';
 import { IdentityStore } from './identity-store';
 
 const tokenPattern = /^[A-Za-z0-9_-]{43}$/;
-const absoluteLifetimeMs = 7 * 24 * 60 * 60 * 1000;
+export const idleTimeoutSeconds = 24 * 60 * 60;
+const absoluteLifetimeMs = 7 * idleTimeoutSeconds * 1000;
+
+export function isSessionToken(token: string): boolean {
+  return tokenPattern.test(token);
+}
 
 function digest(token: string): Buffer {
   return createHash('sha256').update(token).digest();
@@ -20,25 +25,44 @@ export class SessionRepository {
         return undefined;
       }
 
-      const createdAt = now ?? new Date();
-      const expiresAt = new Date(createdAt.getTime() + absoluteLifetimeMs);
-      const token = randomBytes(32).toString('base64url');
-      await client.query(
-        `INSERT INTO goplan_data.sessions
-           (user_id, token_digest, scope, created_at, last_seen_at, absolute_expires_at)
-         VALUES ($1, $2, 'normal', $3, $3, $4)`,
-        [userId, digest(token), createdAt, expiresAt],
+      const { accessToken } = await this.issueForLockedAccount(
+        client,
+        userId,
+        now ?? new Date(),
       );
-      return token;
+      return accessToken;
     });
   }
 
+  async issueForLockedAccount(client: PoolClient, userId: string, now: Date) {
+    const absoluteExpiresAt = new Date(now.getTime() + absoluteLifetimeMs);
+    const accessToken = randomBytes(32).toString('base64url');
+    await client.query(
+      `INSERT INTO goplan_data.sessions
+         (user_id, token_digest, scope, created_at, last_seen_at, absolute_expires_at)
+       VALUES ($1, $2, 'normal', $3, $3, $4)`,
+      [userId, digest(accessToken), now, absoluteExpiresAt],
+    );
+    return { accessToken, absoluteExpiresAt };
+  }
+
   async touch(token: string, now?: Date): Promise<boolean> {
-    if (!tokenPattern.test(token)) return false;
+    return (await this.withValidSession(token, async () => true, now)) ?? false;
+  }
+
+  async withValidSession<T>(
+    token: string,
+    operation: (client: PoolClient, userId: string, at: Date) => Promise<T>,
+    now?: Date,
+  ): Promise<T | undefined> {
+    if (!isSessionToken(token)) return undefined;
 
     return this.store.transaction(async (client) => {
       const session = await this.lockSession(client, digest(token));
-      if (session?.status !== 'enabled') return false;
+      if (session?.status !== 'enabled') return undefined;
+      const at = now ?? new Date();
+      // The account and session stay locked until the protected operation and
+      // activity update commit together. Any operation failure rolls both back.
 
       const result = await client.query(
         `UPDATE goplan_data.sessions
@@ -47,14 +71,15 @@ export class SessionRepository {
            AND created_at <= $2
            AND $2 < last_seen_at + INTERVAL '24 hours'
            AND $2 < absolute_expires_at`,
-        [session.id, now ?? new Date()],
+        [session.id, at],
       );
-      return result.rowCount === 1;
+      if (result.rowCount !== 1) return undefined;
+      return operation(client, session.userId, at);
     });
   }
 
   async revoke(token: string, now?: Date): Promise<boolean> {
-    if (!tokenPattern.test(token)) return false;
+    if (!isSessionToken(token)) return false;
 
     return this.store.transaction(async (client) => {
       const session = await this.lockSession(client, digest(token));
@@ -92,6 +117,6 @@ export class SessionRepository {
        FOR UPDATE`,
       [tokenDigest, owner.user_id],
     );
-    return session && { id: session.id, status };
+    return session && { id: session.id, userId: owner.user_id, status };
   }
 }

@@ -4,9 +4,10 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../../core/widgets/goplan_card.dart';
 
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({this.openDiagnostics, super.key});
+  const HomeScreen({this.openDiagnostics, this.openAccount, super.key});
 
   final VoidCallback? openDiagnostics;
+  final VoidCallback? openAccount;
 
   @override
   Widget build(BuildContext context) {
@@ -43,6 +44,11 @@ class HomeScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 44),
                 Text('Base móvil', style: theme.textTheme.headlineMedium),
+                if (openAccount != null)
+                  OutlinedButton(
+                    onPressed: openAccount,
+                    child: const Text('Mi cuenta'),
+                  ),
                 if (openDiagnostics != null) ...[
                   const SizedBox(height: 20),
                   const GoPlanCard(

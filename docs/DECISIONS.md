@@ -88,23 +88,23 @@ Las sesiones referencian la cuenta y el perfil referencia la universidad. Las de
 
 ### Ratificación para GP-ID-003
 
-Dirección técnica aprobó expresamente los seis identificadores en el chat de Dirección y reiteró la aprobación en la solicitud de preparación de Android y OAuth. Los identificadores estaban libres en la documentación del repositorio. La lista de propuestas aparece en un componente del chat cuyos textos no fueron accesibles en el extracto de la conversación. Falta incorporar el enunciado aprobado de cada decisión. [00 — GoPlan | Dirección y Arquitectura](https://chatgpt.com/c/6ac1c8cd-5838-83e9-9e38-3fbaad3dc457)
+Dirección técnica ratificó los seis identificadores y proporcionó sus enunciados en la solicitud de implementación de GP-ID-003. [00 — GoPlan | Dirección y Arquitectura](https://chatgpt.com/c/6ac1c8cd-5838-83e9-9e38-3fbaad3dc457)
 
 | ID | Ratificación | Enunciado aprobado |
 | --- | --- | --- |
-| GP-DEC-022 | Confirmada | Pendiente de recuperar de la fuente. |
-| GP-DEC-023 | Confirmada | Pendiente de recuperar de la fuente. |
-| GP-DEC-024 | Confirmada | Pendiente de recuperar de la fuente. |
-| GP-DEC-025 | Confirmada | Pendiente de recuperar de la fuente. |
-| GP-DEC-026 | Confirmada | Pendiente de recuperar de la fuente. |
-| GP-DEC-027 | Confirmada | Pendiente de recuperar de la fuente. |
+| GP-DEC-022 | Confirmada | Autorizar GP-ID-003 con pruebas sintéticas. Validar Google real posteriormente en un entorno controlado. |
+| GP-DEC-023 | Confirmada | Sin refresh token propio. Exigir nueva autenticación al vencer la sesión. |
+| GP-DEC-024 | Confirmada | Usar `pe.goplan.app` como identificador Android, con disponibilidad global pendiente de confirmación. |
+| GP-DEC-025 | Confirmada | Usar un proyecto Google Cloud separado para desarrollo, audiencia externa, identidad básica y acceso real controlado. |
+| GP-DEC-026 | Confirmada | No emitir sesiones para cuentas suspendidas o en eliminación hasta aprobar soporte restringido. |
+| GP-DEC-027 | Confirmada | Ratificar los tres endpoints iniciales de D05 y exigir protección verificable contra replay antes de habilitar OAuth real. |
 
 La solicitud de la etapa 1 ordena adoptar `pe.goplan.app` como identificador Android, verificar su disponibilidad hasta donde permitan las fuentes, obtener las huellas públicas del certificado de depuración existente y documentar la futura configuración OAuth. La etapa abarca preparación y validación local de Android. [Estado de GP-ID-003](PROJECT_STATUS.md#gp-id-003)
 
 ### Reconciliaciones y puntos abiertos del paquete
 
 - D03 aún presentaba como propuestas las decisiones de migración y sesión. La edición las alinea con los ADR aceptados y conserva los detalles derivados para revisión.
-- D05 clasificaba como A la ausencia de refresh propio y D04 la incluía entre las ratificaciones. La clasificación D se alinea con D06 §14. Workspace es una ruta adicional P en D05 frente al inventario inicial de D03. [Contratos candidatos](design/m1/API_CONTRACTS.md) · [Plan de pruebas](design/m1/TEST_PLAN.md)
+- D05 clasificaba como A la ausencia de refresh propio y D04 la incluía entre las ratificaciones. D06 §14 conservó su estado D durante la consolidación. GP-DEC-023 la ratifica para GP-ID-003. Workspace conserva su estado P. [Contratos](design/m1/API_CONTRACTS.md) · [Plan de pruebas](design/m1/TEST_PLAN.md)
 - La renovación universitaria cada seis meses se mantiene ratificada. Las reglas de cálculo de calendario y la ventana de renovación, los límites de OTP, los roles de revisión, la evidencia admisible y el flujo de foto requieren aprobación específica.
 - El diseño de correo carece de outbox persistente. La recuperación duradera y las garantías de entrega requieren una decisión. Una cola administrativa solo permite revisar la operación con datos sintéticos mientras falten modalidad, titularidad, privilegios, retención y eliminación para evidencias reales. [Diseño de datos](design/m1/DATA_MODEL.md) · [Pendientes de D07](design/m1/IMPLEMENTATION_BACKLOG.md#6-contradicciones-y-decisiones-pendientes-de-consolidación)
 - D07 sitúa GP-ID-005 antes de GP-ID-006 y GP-ID-007, que aportan la revisión manual y la ejecución de avisos. Antes de autorizar GP-ID-005 debe acordarse qué casos pueden acreditarse con ese incremento. [Backlog de M1](design/m1/IMPLEMENTATION_BACKLOG.md#2-secuencia-y-dependencias)

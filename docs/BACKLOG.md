@@ -94,7 +94,7 @@ El [backlog detallado D07 v0.1](design/m1/IMPLEMENTATION_BACKLOG.md) incorpora o
 | --- | --- | --- | --- | --- |
 | GP-DB-002 | Migrador y permisos separados, sin tablas de negocio | Alta | GP-DB-001; ADR-0010 registrado; diseño y autorización técnica independiente (G1) | Done · [evidencia](PROJECT_STATUS.md#gp-db-002) |
 | GP-ID-002 | Persistencia inicial y autorización base | Alta | GP-DB-002 Done; alcance parcial M1 autorizado (G2); D04/D05 aplicables aceptados | Done · [evidencia](PROJECT_STATUS.md#gp-id-002) |
-| GP-ID-003 | Intercambio Google, sesión propia y login Flutter | Alta | GP-ID-002; ADR-0011; contrato OAuth/sesión aplicable | In Progress · Etapa 1: preparación Android y OAuth |
+| GP-ID-003 | Intercambio Google, sesión propia y login Flutter | Alta | GP-ID-002; ADR-0011; contrato OAuth/sesión aplicable | In Progress · Validación sintética; OAuth real pendiente de replay |
 | GP-ID-004 | Perfil y catálogo universitario | Alta | GP-ID-002/003; campos, foto y reglas de edición aceptados | Backlog — candidato |
 | GP-ID-005 | Verificación universitaria híbrida | Alta | GP-ID-004; política de dominio, correo y renovación aplicable | Backlog — candidato |
 | GP-ID-006 | Edad manual, revisión y auditoría | Alta | GP-ID-004; componentes compartidos coordinados con GP-ID-005; roles y procedimiento sintético | Backlog — candidato |

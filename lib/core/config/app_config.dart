@@ -1,7 +1,11 @@
 enum AppEnvironment { development, test, production }
 
 class AppConfig {
-  const AppConfig._(this.environment, this.apiBaseUrl);
+  const AppConfig._(
+    this.environment,
+    this.apiBaseUrl,
+    this.googleOAuthWebClientId,
+  );
 
   factory AppConfig.fromEnvironment() => AppConfig.parse(
     appEnv: const String.fromEnvironment(
@@ -13,9 +17,16 @@ class AppConfig {
     apiBaseUrl: const bool.hasEnvironment('API_BASE_URL')
         ? const String.fromEnvironment('API_BASE_URL')
         : null,
+    googleOAuthWebClientId: const String.fromEnvironment(
+      'GOOGLE_OAUTH_WEB_CLIENT_ID',
+    ),
   );
 
-  factory AppConfig.parse({required String appEnv, String? apiBaseUrl}) {
+  factory AppConfig.parse({
+    required String appEnv,
+    String? apiBaseUrl,
+    String googleOAuthWebClientId = '',
+  }) {
     final environment = switch (appEnv) {
       'development' => AppEnvironment.development,
       'test' => AppEnvironment.test,
@@ -45,11 +56,23 @@ class AppConfig {
     final baseUrl = url.path.endsWith('/')
         ? url
         : url.replace(path: '${url.path}/');
-    return AppConfig._(environment, baseUrl);
+    if (googleOAuthWebClientId.isNotEmpty &&
+        !RegExp(r'^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$')
+            .hasMatch(googleOAuthWebClientId)) {
+      throw const FormatException(
+        'GOOGLE_OAUTH_WEB_CLIENT_ID debe ser un Client ID de Google.',
+      );
+    }
+    return AppConfig._(
+      environment,
+      baseUrl,
+      googleOAuthWebClientId.isEmpty ? null : googleOAuthWebClientId,
+    );
   }
 
   final AppEnvironment environment;
   final Uri apiBaseUrl;
+  final String? googleOAuthWebClientId;
 
   bool get diagnosticsEnabled =>
       environment != AppEnvironment.production &&
