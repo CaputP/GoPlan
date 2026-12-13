@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { DatabaseService } from '../database/database.service';
+import { schemaCompatibilityCheck } from '../database/schema-compatibility';
 import { IdentityUnavailableError } from '../identity/identity-store';
 import { digest } from './google-proof';
 
@@ -10,6 +11,42 @@ const limits = {
   exchange: { global: 60, source: 10 },
 };
 type GoogleOperation = keyof typeof limits;
+
+// PostgreSQL 18 renders these definitions from the GP-ID-003 replay migration.
+const isReplaySchemaCompatible = schemaCompatibilityCheck({
+  columns: {
+    google_auth_challenges: {
+      nonce_digest: 'bytea',
+      verifier_digest: 'bytea',
+      expires_at: 'timestamp with time zone',
+    },
+    google_auth_rate_windows: {
+      operation: 'text',
+      source_digest: 'bytea',
+      window_start: 'timestamp with time zone',
+      attempts: 'integer',
+    },
+  },
+  constraints: {
+    google_auth_challenges: {
+      google_auth_challenges_pkey: 'PRIMARY KEY (nonce_digest)',
+      google_auth_challenges_nonce_digest_check:
+        'CHECK ((octet_length(nonce_digest) = 32))',
+      google_auth_challenges_verifier_digest_check:
+        'CHECK ((octet_length(verifier_digest) = 32))',
+    },
+    google_auth_rate_windows: {
+      google_auth_rate_windows_pkey:
+        'PRIMARY KEY (operation, source_digest, window_start)',
+      google_auth_rate_windows_operation_check:
+        "CHECK ((operation = ANY (ARRAY['issue'::text, 'exchange'::text])))",
+      google_auth_rate_windows_source_digest_check:
+        'CHECK ((octet_length(source_digest) = ANY (ARRAY[0, 32])))',
+      google_auth_rate_windows_attempts_check:
+        'CHECK (((attempts >= 1) AND (attempts <= 60)))',
+    },
+  },
+});
 
 export class GoogleAuthRateLimited extends Error {
   constructor(readonly retryAfterSeconds: number) {
@@ -100,6 +137,7 @@ export class GoogleChallengeRepository {
     nonce: string,
     verifier: string,
   ): Promise<boolean> {
+    await this.assertCompatibleSchema(client);
     const { rows } = await client.query<{ valid: boolean }>(
       `DELETE FROM goplan_data.google_auth_challenges
        WHERE nonce_digest = $1 AND verifier_digest = $2 AND expires_at > clock_timestamp()
@@ -130,9 +168,18 @@ export class GoogleChallengeRepository {
     operation: (client: PoolClient) => Promise<T>,
   ): Promise<T> {
     try {
-      return await this.database.transaction(operation);
+      return await this.database.transaction(async (client) => {
+        await this.assertCompatibleSchema(client);
+        return operation(client);
+      });
     } catch (error) {
       if (error instanceof GoogleAuthRateLimited) throw error;
+      throw new IdentityUnavailableError();
+    }
+  }
+
+  private async assertCompatibleSchema(client: PoolClient): Promise<void> {
+    if (!(await isReplaySchemaCompatible(client))) {
       throw new IdentityUnavailableError();
     }
   }

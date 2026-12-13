@@ -376,3 +376,14 @@ Incremento del 13 de diciembre de 2026 sobre `153bd143484c661bf63c8a99842b8c1047
 | QA-M1-071 | Pendiente. La configuración del repositorio mantiene OAuth deshabilitado por defecto. El acceso Google real requiere una ejecución separada de desarrollo controlado. [Procedimiento y Client ID](design/m1/ANDROID_OAUTH.md#qa-m1-071--prueba-controlada-con-google-real) |
 
 La reevaluación de verificaciones vinculadas al correo y las operaciones protegidas de historias posteriores conservan su alcance diferido. El arranque del APK con OAuth deshabilitado y las pruebas Flutter con almacenamiento sintético cubren el alcance local. La restauración con una sesión obtenida por Credential Manager real pertenece a QA-M1-071.
+
+### Revisión de compatibilidad del esquema OAuth
+
+Incremento sobre `8e6b675990f3486c9514ba826fbc2a370542d677`. El comprobador compartido de PostgreSQL verifica columnas, `NOT NULL`, `CHECK` y las claves primarias efectivas de `google_auth_challenges` y `google_auth_rate_windows`. Mantiene los bloqueos de tabla durante cada transacción de cuota, emisión o consumo. Con OAuth habilitado en desarrollo, ambos POST de Google devuelven `503 SERVICE_UNAVAILABLE` frente a deriva del esquema. `/health`, `/ready`, la consulta de una sesión vigente y logout mantienen sus contratos.
+
+| Comprobación | Resultado observado |
+| --- | --- |
+| `npm run lint`, `npm run typecheck`, `npm run format:check` y `npm test` desde `backend/` | Comprobaciones y compilación aprobadas. **104/104** pruebas. |
+| `npm run test:migrations` con PostgreSQL Compose aislado | **56/56** en la repetición. Los ocho casos nuevos incluyen `NOT NULL` ausente, `CHECK` con el mismo nombre y otra definición, `CHECK` sin validar, clave primaria ausente, clave primaria con columnas distintas y clave primaria diferible. Se verificaron ambos `503` sin consulta de certificados ni cambios de cuota, desafío, cuenta o sesión. Tras restaurar el esquema, volvió a funcionar el canje con el mismo desafío. |
+| Regresión de concurrencia QA-M1-020 | En la primera ejecución, los ocho casos nuevos pasaron y un caso previo recibió `503` en vez de `401`. La regresión de concurrencia y el resto de la suite pasaron al repetir, sin cambiar pruebas ni tiempos máximos. |
+| Procedimiento de obtención del `sub` para QA-M1-071 | Sintaxis de cinco bloques PowerShell y cinco escenarios HTTP en loopback con un verificador simulado. La respuesta válida mostró solo el `sub` sintético. También se comprobaron rechazos de origen/cuerpo, firma, nonce, cuenta y expiración. Google real queda pendiente. [Guía Windows](design/m1/ANDROID_OAUTH.md#qa-m1-071--prueba-controlada-con-google-real) |

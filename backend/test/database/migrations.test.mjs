@@ -839,6 +839,7 @@ test(
     );
     await testIdentityCases(t, { application, admin, appPool, exec });
     await testAuthCases(t, {
+      application,
       admin,
       dumpDatabase: async () =>
         success(

@@ -50,7 +50,14 @@ async function errorCode(response, status, code) {
 
 export async function testAuthCases(
   t,
-  { admin, stopDatabase, startDatabase, dumpDatabase, databaseLogs },
+  {
+    application,
+    admin,
+    stopDatabase,
+    startDatabase,
+    dumpDatabase,
+    databaseLogs,
+  },
 ) {
   const keys = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const otherKeys = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -58,7 +65,9 @@ export async function testAuthCases(
     fixture: keys.publicKey.export({ format: 'pem', type: 'spki' }),
   };
   let certsAvailable = true;
+  let certificateReads = 0;
   const verifier = new GoogleIdTokenVerifier(webId, androidId, async () => {
+    certificateReads += 1;
     if (!certsAvailable)
       throw new Error('Off-line fixture certificates unavailable');
     return certificates;
@@ -690,6 +699,142 @@ export async function testAuthCases(
       assert.deepEqual(await identityCounts(), before);
     },
   );
+
+  const replaySchemaChanges = [
+    {
+      name: 'missing NOT NULL on challenge expiration',
+      change:
+        'ALTER TABLE goplan_data.google_auth_challenges ALTER COLUMN expires_at DROP NOT NULL',
+      restore:
+        'ALTER TABLE goplan_data.google_auth_challenges ALTER COLUMN expires_at SET NOT NULL',
+    },
+    {
+      name: 'missing NOT NULL on rate window attempts',
+      change:
+        'ALTER TABLE goplan_data.google_auth_rate_windows ALTER COLUMN attempts DROP NOT NULL',
+      restore:
+        'ALTER TABLE goplan_data.google_auth_rate_windows ALTER COLUMN attempts SET NOT NULL',
+    },
+    {
+      name: 'same-name CHECK permits short verifier digests',
+      change: `ALTER TABLE goplan_data.google_auth_challenges
+        DROP CONSTRAINT google_auth_challenges_verifier_digest_check,
+        ADD CONSTRAINT google_auth_challenges_verifier_digest_check CHECK (octet_length(verifier_digest) <= 32)`,
+      restore: `ALTER TABLE goplan_data.google_auth_challenges
+        DROP CONSTRAINT google_auth_challenges_verifier_digest_check,
+        ADD CONSTRAINT google_auth_challenges_verifier_digest_check CHECK (octet_length(verifier_digest) = 32)`,
+    },
+    {
+      name: 'same-name CHECK permits rate attempts outside the approved range',
+      change: `ALTER TABLE goplan_data.google_auth_rate_windows
+        DROP CONSTRAINT google_auth_rate_windows_attempts_check,
+        ADD CONSTRAINT google_auth_rate_windows_attempts_check CHECK (attempts BETWEEN 1 AND 61)`,
+      restore: `ALTER TABLE goplan_data.google_auth_rate_windows
+        DROP CONSTRAINT google_auth_rate_windows_attempts_check,
+        ADD CONSTRAINT google_auth_rate_windows_attempts_check CHECK (attempts BETWEEN 1 AND 60)`,
+    },
+    {
+      name: 'missing challenge primary key',
+      change:
+        'ALTER TABLE goplan_data.google_auth_challenges DROP CONSTRAINT google_auth_challenges_pkey',
+      restore: `ALTER TABLE goplan_data.google_auth_challenges
+        ADD CONSTRAINT google_auth_challenges_pkey PRIMARY KEY (nonce_digest)`,
+    },
+    {
+      name: 'same-name primary key adds attempts to the rate window identity',
+      change: `ALTER TABLE goplan_data.google_auth_rate_windows
+        DROP CONSTRAINT google_auth_rate_windows_pkey,
+        ADD CONSTRAINT google_auth_rate_windows_pkey PRIMARY KEY (operation, source_digest, window_start, attempts),
+        ADD CONSTRAINT qa_rate_window_upsert UNIQUE (operation, source_digest, window_start)`,
+      restore: `ALTER TABLE goplan_data.google_auth_rate_windows
+        DROP CONSTRAINT google_auth_rate_windows_pkey,
+        DROP CONSTRAINT qa_rate_window_upsert,
+        ADD CONSTRAINT google_auth_rate_windows_pkey PRIMARY KEY (operation, source_digest, window_start)`,
+    },
+    {
+      name: 'challenge digest CHECK has not been validated',
+      change: `ALTER TABLE goplan_data.google_auth_challenges
+        DROP CONSTRAINT google_auth_challenges_nonce_digest_check,
+        ADD CONSTRAINT google_auth_challenges_nonce_digest_check CHECK (octet_length(nonce_digest) = 32) NOT VALID`,
+      restore:
+        'ALTER TABLE goplan_data.google_auth_challenges VALIDATE CONSTRAINT google_auth_challenges_nonce_digest_check',
+    },
+    {
+      name: 'rate window primary key is deferrable',
+      change: `ALTER TABLE goplan_data.google_auth_rate_windows
+        DROP CONSTRAINT google_auth_rate_windows_pkey,
+        ADD CONSTRAINT google_auth_rate_windows_pkey PRIMARY KEY (operation, source_digest, window_start) DEFERRABLE`,
+      restore: `ALTER TABLE goplan_data.google_auth_rate_windows
+        DROP CONSTRAINT google_auth_rate_windows_pkey,
+        ADD CONSTRAINT google_auth_rate_windows_pkey PRIMARY KEY (operation, source_digest, window_start)`,
+    },
+  ];
+  const replayState = async () => ({
+    challenges: (
+      await admin.query(`SELECT nonce_digest, verifier_digest, expires_at
+        FROM goplan_data.google_auth_challenges ORDER BY nonce_digest`)
+    ).rows,
+    windows: (
+      await admin.query(`SELECT operation, source_digest, window_start, attempts
+        FROM goplan_data.google_auth_rate_windows ORDER BY operation, source_digest, window_start`)
+    ).rows,
+  });
+  const healthBase = await application.getUrl();
+  for (const [
+    index,
+    { name, change, restore },
+  ] of replaySchemaChanges.entries()) {
+    await t.test(`GP-ID-003 rejects replay schema drift: ${name}`, async () => {
+      const existing = await exchange(`replay-schema-session-${index}`);
+      const attempt = await prepareLogin(`replay-schema-new-${index}`);
+      const before = await identityCounts();
+      const initialReplayState = await replayState();
+      const previousCertificateReads = certificateReads;
+      await admin.query(change);
+      try {
+        await errorCode(
+          await requestChallenge(randomProof()),
+          503,
+          'SERVICE_UNAVAILABLE',
+        );
+        await errorCode(
+          await login(attempt.idToken, attempt.verifier),
+          503,
+          'SERVICE_UNAVAILABLE',
+        );
+        assert.equal(certificateReads, previousCertificateReads);
+        assert.deepEqual(await identityCounts(), before);
+        assert.deepEqual(await replayState(), initialReplayState);
+
+        for (const [route, body] of [
+          ['/health', { status: 'ok', service: 'goplan-api' }],
+          ['/ready', { status: 'ready', database: 'up' }],
+        ]) {
+          const response = await fetch(healthBase + route, {
+            signal: AbortSignal.timeout(10000),
+          });
+          assert.equal(response.status, 200);
+          assert.deepEqual(await response.json(), body);
+        }
+        const own = await me(existing.accessToken);
+        assert.equal(own.status, 200);
+        assert.equal((await own.json()).id, existing.me.id);
+        assert.equal((await logout(existing.accessToken)).status, 204);
+        await errorCode(await me(existing.accessToken), 401, 'SESSION_INVALID');
+      } finally {
+        await admin.query(restore);
+      }
+
+      const recovered = await login(attempt.idToken, attempt.verifier);
+      assert.equal(recovered.status, 200);
+      assert.equal(
+        (await me((await recovered.json()).accessToken)).status,
+        200,
+      );
+      assert.equal(await findChallenge(attempt.nonce), undefined);
+      await createChallenge();
+    });
+  }
 
   await t.test(
     'QA-M1-013 uses subject across email changes and denies restricted accounts',
