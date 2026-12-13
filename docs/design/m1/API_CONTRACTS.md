@@ -1,7 +1,7 @@
 # GoPlan — Documento 05: Contratos API REST de identidad
 
 **Código:** GP-API-CONTRACT-001 | **Versión:** 0.1 | **Fecha:** 2026-12-06\
-**Estado:** los tres endpoints iniciales están ratificados para GP-ID-003 por GP-DEC-027. Las demás rutas conservan su estado de propuesta.\
+**Estado:** GP-DEC-027 ratifica los tres endpoints iniciales y GP-DEC-029 añade el desafío y actualiza el intercambio de GP-ID-003. Las demás rutas conservan su estado de propuesta.\
 **Ámbito:** M1 — Identidad y verificación.\
 **Historias:** GP-REQ-001, GP-TECH-001, GP-ID-001 y desglose candidato GP-ID-002–008.\
 **Fuentes:** [GP-SRS-001 v0.1](../../requirements/SRS.md) (PR #10, `e7031ad7c3b8255906d428a87792e287f081536e`), [GP-SDD-001 v0.1](SDD.md), [GP-DAT-001 v0.1](DATA_MODEL.md), GP-DEC-010–015 y ADR-0008. Esta consolidación registra [ADR-0010](../../adr/ADR-0010-migraciones-formales.md) y [ADR-0011](../../adr/ADR-0011-sesiones-opacas.md) con el alcance ratificado en Dirección.
@@ -95,14 +95,20 @@ Ejemplo: cuenta sintética habilitada, completa, universidad pendiente, edad no 
 
 `effectiveStatus`: `not_started`, `pending`, `approved`, `rejected`, `expired` o `revoked`. Una aprobación actual válida prevalece sobre renovación pendiente. Si ya venció, `effectiveStatus=expired` aunque haya renovación pendiente; `pendingRequest` sigue presente. `activeApproval`: null o `{id, method, decidedAt, expiresAt}` para aprobación vigente (expiresAt null en edad). `pendingRequest`: null o `{id, method, requestedAt}`. `lastRejection`: null o `{id, decidedAt, reasonCode}` comunicable; no implica rechazo actual si existe aprobación vigente. Si no hay aprobación ni pendiente, el último resultado relevante determina rejected/revoked/not_started (cancelación o sustitución sin resultado vigente no concede elegibilidad). Métodos: `google_workspace`, `institutional_email`, `manual`; edad únicamente manual. Estado histórico de fila se mantiene separado: pending/approved/rejected/cancelled/superseded/revoked; expired se calcula. Un `VerificationRequestDto` devuelve `{id,type,method,status,requestedAt,decidedAt,expiresAt,reasonCode}`; campos de decisión nulos mientras pendiente. No mostrar correo institucional de otro usuario, documentos, contenido de evidencia ni anotaciones internas.
 
-## 5. Autenticación y sesiones (ADR-0011)
+## 5. Autenticación y sesiones (ADR-0011 y ADR-0012)
+
+### POST /v1/auth/google/challenge — desafío de un solo uso
+
+Actor sin sesión. Flutter genera 32 bytes aleatorios y los codifica como base64url canónico sin relleno. Envía `{"verifierDigest":"<SHA-256 del texto UTF-8 del verificador en base64url>"}`. El servidor responde `201` con `{"nonce":"<32 bytes aleatorios en base64url>","expiresAt":"2026-12-13T18:05:00.000Z"}`. El nonce es el que Android debe pasar a Credential Manager. El desafío vence a los 300 segundos según el reloj del servidor.
+
+Ambos POST de Google devuelven `503 GOOGLE_AUTH_DISABLED` cuando el proveedor está deshabilitado. Al superar los límites de [ADR-0012](../../adr/ADR-0012-proteccion-replay-oauth.md#decisión), devuelven `429 GOOGLE_AUTH_RATE_LIMITED` con `Retry-After` en segundos. Un cuerpo JSON con campos faltantes, duplicados, adicionales o de tipo incorrecto devuelve `400`.
 
 ### 5.1 POST /v1/auth/google — intercambio inicial
 
 Actor: sin sesión; rate limit y verificación de token Google en servidor. Cuerpo:
 
 ```json
-{"idToken":"<ID token Google de prueba; no válido>"}
+{"idToken":"<ID token Google de prueba>","verifier":"<verificador original en base64url>"}
 ```
 
 Respuesta 200 tanto al crear como al recuperar cuenta:
@@ -118,11 +124,11 @@ Respuesta 200 tanto al crear como al recuperar cuenta:
 }
 ```
 
-El ID token debe tener firma, emisor, audiencia, expiración y `sub` válidos; validar `azp` cuando proceda y los atributos de correo necesarios para el perfil. No aceptar nombre/foto/rol como campos de este cuerpo. Identidad estable por `(google,sub)` con UNIQUE y alta transaccional. Nunca fusionar cuentas por email. Si el correo de acceso cambia, reevaluar pruebas dependientes y no actualizar datos de perfil modificados por usuario sin autorización. La protección de replay/nonce se debe concretar y probar con el SDK antes de operación real. Si falla verificación criptográfica: 401; dependencia necesaria inaccesible: 503; si la cuenta no puede recuperarse por estado de eliminación, resolver según política aprobada (409 genérico). No crear automáticamente una cuenta nueva desde tombstone sin decisión de derechos.
+El ID token debe tener firma, emisor, audiencia, expiración y `sub` válidos. El servidor valida `azp` cuando procede y los atributos de correo necesarios para el perfil. Solo el nonce del payload firmado identifica el desafío. Un token inválido, nonce ausente o incorrecto, desafío vencido o consumido, o verificador distinto devuelve `401 GOOGLE_TOKEN_INVALID`. El consumo del desafío válido, la resolución de la identidad `(google, sub)` y la emisión de sesión forman una transacción. Una dependencia necesaria inaccesible devuelve `503`. El correo se usa para el perfil y no identifica la cuenta.
 
 GP-DEC-026 impide emitir sesiones para una cuenta suspendida, en eliminación o eliminada durante este incremento. El intercambio devuelve `409 ACCOUNT_UNAVAILABLE` sin detallar el estado. El soporte restringido y su DTO conservan su estado de propuesta.
 
-Token aleatorio >=256 bits generado criptográficamente; almacenar digest SHA-256 único, nunca token en claro. No persistir tokens Google. Vence al llegar a 24 h desde última actividad exitosa o 168 h desde emisión, lo que ocurra primero, o por revocación. En cada operación protegida comprobar ambas condiciones antes de actualizar `last_seen_at`; no resucitar sesión vencida. La vida absoluta no se amplía. GP-DEC-023 ratifica la nueva autenticación al vencimiento sin refresh token propio. Los timestamps del servidor son autoridad. Los adaptadores sintéticos existen solo en la composición de pruebas. GP-DEC-027 mantiene OAuth real cerrado hasta validar replay. Tras una respuesta ambigua del login, el cliente evita reintentos automáticos del POST.
+Token aleatorio >=256 bits generado criptográficamente; almacenar digest SHA-256 único, nunca token en claro. No persistir tokens Google. Vence al llegar a 24 h desde última actividad exitosa o 168 h desde emisión, lo que ocurra primero, o por revocación. En cada operación protegida comprobar ambas condiciones antes de actualizar `last_seen_at`; no resucitar sesión vencida. La vida absoluta no se amplía. GP-DEC-023 ratifica la nueva autenticación al vencimiento sin refresh token propio. Los timestamps del servidor son autoridad. Los adaptadores sintéticos existen solo en la composición de pruebas. GP-DEC-031 restringe OAuth real al desarrollo controlado después de superar las pruebas de seguridad. Tras una respuesta ambigua, el siguiente intento manual empieza con otro desafío.
 
 ### 5.2 POST /v1/auth/logout
 
@@ -280,7 +286,7 @@ Cuenta eliminada: no sesión. La elegibilidad social exige cuenta enabled, perfi
 
 Se conservan las 13 rutas preliminares del SDD §7. Se incorpora como propuesta la ruta explícita Workspace (§7.1), porque faltaba definir cómo probar control del correo Google institucional sin guardar el ID token original. Total: 14 rutas candidatas de negocio; dos rutas de infraestructura permanecen intactas. No se ha introducido un endpoint para subir evidencias, ver perfiles ajenos, conceder roles ni moderar. El D04 conserva sus doce tablas; si se decide persistir outbox de correo, contadores adicionales, evidencia de revisión o un procedimiento de derechos, revisar modelo y contratos conjuntamente antes de programar.
 
-Pendientes para ratificación: (1) ruta Workspace, ventana de renovación y cálculo calendario/29 de febrero; (2) límites, proveedor de correo, foto alternativa, revisión administrativa puntual, procedimientos de soporte y eliminación; (3) política de mapa reducido ante menores/rechazados/vencidos, cambios sensibles, efectos posteriores en Planes/membresías; (4) catálogo/dominos y matrícula vigente reales, configuración OAuth, replay/nonce, rol reforzado y revisión legal/privacidad de evidencias. Todos los casos reales bloqueados por estas condiciones deben permanecer deshabilitados. D05 puede revisarse para desarrollo sintético, no autoriza manejo de documentos reales.
+Pendientes para ratificación: (1) ruta Workspace y su protección contra replay, ventana de renovación y cálculo calendario/29 de febrero; (2) límites del correo de verificación, proveedor de correo, foto alternativa, revisión administrativa puntual, procedimientos de soporte y eliminación; (3) política de mapa reducido ante menores/rechazados/vencidos, cambios sensibles, efectos posteriores en Planes/membresías; (4) catálogo, dominios y matrícula vigente reales, configuración OAuth fuera de desarrollo controlado, rol reforzado y revisión legal/privacidad de evidencias. Los casos reales sujetos a estas condiciones permanecen deshabilitados. El login inicial tiene un protocolo independiente para QA-M1-071 según GP-DEC-031.
 
 D06 detallará pruebas reproducibles por endpoint y política, incluyendo errores, concurrencia, transacciones, migraciones y UX Flutter. D07 definirá historias pequeñas con criterios de aceptación y dependencias. Antes de enviar a Codex: consolidar D03–D07 y ADR-0010/0011, revisar la habilitación parcial de M1, registrar contradicciones/preguntas pendientes, y realizar un único PR documental. Verificar versiones/compatibilidades antes de instalar paquetes. No marcar GP-REQ-001, GP-TECH-001 ni M0/M1 Done por estos documentos.
 

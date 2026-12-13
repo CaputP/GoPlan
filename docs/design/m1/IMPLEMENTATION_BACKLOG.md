@@ -19,7 +19,7 @@ Flujo: Backlog → Ready → In Progress → Review → Testing → Done. En Rea
 |---|---|---|---|---|---|
 | 0 | GP-DB-002 | M0 | Migrador y permisos separados, sin tablas de negocio | M | GP-DB-001, ADR-0010 registrado, diseño y autorización técnica |
 | 1 | GP-ID-002 | M1 | Persistencia inicial y política base | M | GP-DB-002 Done; alcance parcial M1 autorizado; D04/D05 aplicables aceptados |
-| 2 | GP-ID-003 | M1 | Intercambio Google y sesión propia, login Flutter | A | GP-ID-002; ADR-0011; contrato OAuth/sesión aplicable |
+| 2 | GP-ID-003 | M1 | Desafío e intercambio Google, sesión propia y login Android/Flutter | A | GP-ID-002; ADR-0011; ADR-0012; contrato OAuth/sesión aplicable |
 | 3 | GP-ID-004 | M1 | Perfil y catálogo de universidades | M | GP-ID-002/003; campos, foto y reglas de edición aceptados |
 | 4 | GP-ID-005 | M1 | Verificación universitaria híbrida | A | GP-ID-004; política de dominio/correo/renovación aplicable |
 | 5 | GP-ID-006 | M1 | Edad manual, revisión y auditoría | A | GP-ID-004; componentes compartidos de verificación coordinados con GP-ID-005; roles y procedimiento sintético |
@@ -65,11 +65,11 @@ G2 habilita exclusivamente este incremento con datos sintéticos. Las decisiones
 
 **Objetivo:** iniciar/cerrar sesión en Flutter con identidad Google validada por NestJS, y restablecer acceso propio sin contraseñas GoPlan. **Prioridad:** alta. **Responsable:** Codex / revisión Dirección. **Esfuerzo:** A.
 
-**Alcance:** D05 POST /v1/auth/google, POST /v1/auth/logout, GET /v1/me en su versión inicial compatible con D04. Guardas y DTO, almacenamiento seguro móvil, navegación y manejo de fallos. Validar bibliotecas candidatas antes de instalar; separar configuración por entorno. Propuesta sin refresh propio debe formalizarse como D, no como aprobación adicional.
+**Alcance:** D05 `POST /v1/auth/google/challenge`, `POST /v1/auth/google`, `POST /v1/auth/logout` y `GET /v1/me`, conforme a D04. Guardas y DTO, almacenamiento seguro, Credential Manager nativo por intento en Android debug, navegación y manejo de fallos. Separar configuración por entorno. GP-DEC-023 ratifica la autenticación nueva al vencer la sesión.
 
 **Aceptación:** validar firma, iss, aud, exp, sub y claims aplicables; identidad única aunque cambie correo; no aceptar tokens de otro cliente ni confiar en campos enviados por Flutter; token opaco aleatorio persistido solo como digest; expiración 24h inactividad/7 días absolutos con límites exactos; logout revoca sesión; no logs de credenciales; restauración de sesión valida servidor; 401 limpia sesión, 403 no fuerza logout indiscriminado; no enviar Bearer a host diferente. Roles/restricciones completas se integran en GP-ID-007; probar parte existente sin fingir verificaciones.
 
-**Pruebas:** 009–021, 063, 065–067, 070, según incremento. 071 es puerta externa de Google real con configuración aprobada; prueba sintética no equivale a 071. **Trazabilidad:** RF-ID-001–003/019, RNF-ID-001–003/007. **Fuera:** verificación automática por un dominio sin política autorizada. **Bloqueo real:** OAuth, paquete/huellas Android, políticas Workspace, replay/nonce y compatibilidad.
+**Pruebas:** 009–021, 063, 065–067 y 070 según incremento, incluyendo consumo único, concurrencia, rollback, limpieza, límites y aislamiento por entorno. QA-M1-071 requiere una cuenta permitida por Dirección y el [procedimiento controlado](ANDROID_OAUTH.md#qa-m1-071--prueba-controlada-con-google-real) después de las pruebas de seguridad. **Trazabilidad:** RF-ID-001–003/019, RNF-ID-001–003/007. **Fuera:** verificación automática por un dominio sin política autorizada. La integración real queda limitada a desarrollo por GP-DEC-031.
 
 ### GP-ID-004 — Perfil y catálogo universitario
 

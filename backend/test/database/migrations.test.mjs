@@ -840,6 +840,23 @@ test(
     await testIdentityCases(t, { application, admin, appPool, exec });
     await testAuthCases(t, {
       admin,
+      dumpDatabase: async () =>
+        success(
+          await exec([
+            'pg_dump',
+            '--data-only',
+            '-U',
+            'postgres',
+            '-d',
+            'goplan_qa',
+          ]),
+          'synthetic auth backup',
+        ),
+      databaseLogs: async () =>
+        success(
+          await compose('logs', '--no-color', 'db'),
+          'synthetic database logs',
+        ),
       stopDatabase: async () =>
         success(
           await compose('stop', '--timeout', '10', 'db'),

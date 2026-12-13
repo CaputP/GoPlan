@@ -6,6 +6,8 @@ import {
   sign,
 } from 'node:crypto';
 import { request as httpRequest } from 'node:http';
+import { setTimeout as delay } from 'node:timers/promises';
+import { formatWithOptions } from 'node:util';
 import { Module } from '@nestjs/common';
 import { APP_FILTER, NestFactory } from '@nestjs/core';
 import { NodeAdapter } from '@nestjs/platform-node';
@@ -14,6 +16,8 @@ import {
   AuthTransportFilter,
 } from '../../dist/auth/auth.controller.js';
 import { AuthService } from '../../dist/auth/auth.service.js';
+import { GoogleChallengeRepository } from '../../dist/auth/google-challenge.repository.js';
+import { DatabaseModule } from '../../dist/database/database.module.js';
 import {
   GOOGLE_TOKEN_VERIFIER,
   GoogleIdTokenVerifier,
@@ -27,6 +31,7 @@ const androidId = 'fixture-android.apps.googleusercontent.com';
 const encode = (json) =>
   Buffer.from(JSON.stringify(json)).toString('base64url');
 const sha = (token) => createHash('sha256').update(token).digest();
+const randomProof = () => randomBytes(32).toString('base64url');
 const hour = 60 * 60 * 1000;
 
 async function errorCode(response, status, code) {
@@ -43,7 +48,10 @@ async function errorCode(response, status, code) {
   assert.match(body.error.requestId, /^[0-9a-f-]{36}$/);
 }
 
-export async function testAuthCases(t, { admin, stopDatabase, startDatabase }) {
+export async function testAuthCases(
+  t,
+  { admin, stopDatabase, startDatabase, dumpDatabase, databaseLogs },
+) {
   const keys = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const otherKeys = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const certificates = {
@@ -57,17 +65,21 @@ export async function testAuthCases(t, { admin, stopDatabase, startDatabase }) {
   });
   class SyntheticAuthModule {}
   Module({
-    imports: [IdentityModule],
+    imports: [DatabaseModule, IdentityModule],
     providers: [
       AuthService,
+      GoogleChallengeRepository,
       { provide: GOOGLE_TOKEN_VERIFIER, useValue: verifier },
       { provide: APP_FILTER, useClass: AuthTransportFilter },
     ],
     controllers: [AuthController],
   })(SyntheticAuthModule);
 
+  const appLogs = [];
+  const log = (...args) =>
+    appLogs.push(formatWithOptions({ colors: false, depth: 4 }, ...args));
   const app = await NestFactory.create(SyntheticAuthModule, new NodeAdapter(), {
-    logger: false,
+    logger: { log, error: log, warn: log, debug: log, verbose: log },
     rawBody: true,
     abortOnError: false,
   });
@@ -105,6 +117,12 @@ export async function testAuthCases(t, { admin, stopDatabase, startDatabase }) {
   };
   const request = (path, options = {}) =>
     fetch(base + path, { signal: AbortSignal.timeout(10000), ...options });
+  const post = (path, body, headers = {}) =>
+    request(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+    });
   const getMeRaw = (headers, body) =>
     new Promise((resolve, reject) => {
       const request = httpRequest(
@@ -131,12 +149,35 @@ export async function testAuthCases(t, { admin, stopDatabase, startDatabase }) {
       request.on('error', reject);
       request.end(body);
     });
-  const login = (idToken) =>
-    request('/v1/auth/google', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ idToken }),
-    });
+  const requestChallenge = (verifier, headers) =>
+    post(
+      '/v1/auth/google/challenge',
+      { verifierDigest: sha(verifier).toString('base64url') },
+      headers,
+    );
+  const createChallenge = async () => {
+    const verifier = randomProof();
+    const startedAt = Date.now();
+    const response = await requestChallenge(verifier);
+    assert.equal(response.status, 201);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    const body = await response.json();
+    assert.deepEqual(Object.keys(body).sort(), ['expiresAt', 'nonce']);
+    assert.match(body.nonce, /^[A-Za-z0-9_-]{43}$/);
+    assert.notEqual(body.nonce, verifier);
+    const expiresAt = Date.parse(body.expiresAt);
+    // Allow for small clock differences between the host and Docker.
+    assert.ok(expiresAt >= startedAt + 295000);
+    assert.ok(expiresAt <= Date.now() + 305000);
+    return { ...body, verifier };
+  };
+  const login = (idToken, verifier, headers) =>
+    post('/v1/auth/google', { idToken, verifier }, headers);
+  const prepareLogin = async (subject, overrides = {}) => {
+    const { nonce, verifier } = await createChallenge();
+    const idToken = tokenFor(subject, { nonce, ...overrides });
+    return { nonce, verifier, idToken };
+  };
   const me = (accessToken) =>
     request('/v1/me', { headers: { Authorization: 'Bearer ' + accessToken } });
   const logout = (accessToken) =>
@@ -145,7 +186,8 @@ export async function testAuthCases(t, { admin, stopDatabase, startDatabase }) {
       headers: { Authorization: 'Bearer ' + accessToken },
     });
   const exchange = async (subject, overrides = {}) => {
-    const response = await login(tokenFor(subject, overrides));
+    const { idToken, verifier } = await prepareLogin(subject, overrides);
+    const response = await login(idToken, verifier);
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('cache-control'), 'no-store');
     return response.json();
@@ -163,16 +205,62 @@ export async function testAuthCases(t, { admin, stopDatabase, startDatabase }) {
         'SELECT count(*)::integer AS total FROM goplan_data.google_identities',
       )
     ).rows[0].total;
+  const identityCounts = async () =>
+    (
+      await admin.query(`
+        SELECT (SELECT count(*)::integer FROM goplan_data.users) AS users,
+               (SELECT count(*)::integer FROM goplan_data.google_identities) AS identities,
+               (SELECT count(*)::integer FROM goplan_data.profiles) AS profiles,
+               (SELECT count(*)::integer FROM goplan_data.sessions) AS sessions
+      `)
+    ).rows[0];
+  const resetRateWindows = () =>
+    admin.query('DELETE FROM goplan_data.google_auth_rate_windows');
+  t.beforeEach(resetRateWindows);
+  const findChallenge = async (nonce) =>
+    (
+      await admin.query(
+        `SELECT nonce_digest, verifier_digest, expires_at
+           FROM goplan_data.google_auth_challenges WHERE nonce_digest = $1`,
+        [sha(nonce)],
+      )
+    ).rows[0];
+  const expireChallenge = async (nonce) => {
+    const result = await admin.query(
+      `UPDATE goplan_data.google_auth_challenges
+       SET expires_at = clock_timestamp() - interval '1 second'
+       WHERE nonce_digest = $1`,
+      [sha(nonce)],
+    );
+    assert.equal(result.rowCount, 1);
+  };
+  const expectRateLimit = async (response) => {
+    const seconds = Number(response.headers.get('retry-after'));
+    assert.ok(Number.isInteger(seconds) && seconds >= 1 && seconds <= 60);
+    await errorCode(response, 429, 'GOOGLE_AUTH_RATE_LIMITED');
+  };
+  const avoidWindowBoundary = async () => {
+    const {
+      rows: [{ seconds }],
+    } = await admin.query(
+      'SELECT (60 - EXTRACT(epoch FROM clock_timestamp()) % 60)::float8 AS seconds',
+    );
+    if (seconds < 3) await delay((seconds + 0.1) * 1000);
+  };
 
   await t.test(
     'QA-M1-009 and 014 exchange issues only an opaque session for an incomplete profile',
     async () => {
-      const googleToken = tokenFor('incomplete', {
+      const {
+        idToken: googleToken,
+        nonce,
+        verifier,
+      } = await prepareLogin('incomplete', {
         name: 'Untrusted display name',
         hd: 'example.invalid',
         picture: 'https://example.invalid/avatar.png',
       });
-      const response = await login(googleToken);
+      const response = await login(googleToken, verifier);
       assert.equal(response.status, 200);
       const session = await response.json();
       assert.equal(session.tokenType, 'Bearer');
@@ -221,41 +309,67 @@ export async function testAuthCases(t, { admin, stopDatabase, startDatabase }) {
       assert.equal(ownBody.includes(session.accessToken), false);
       assert.equal(JSON.parse(ownBody).id, session.me.id);
       await errorCode(await me(googleToken), 401, 'SESSION_INVALID');
+      const liveChallenge = await createChallenge();
+      const dump = await dumpDatabase();
+      const logs = appLogs.join('\n') + (await databaseLogs());
+      for (const credential of [
+        googleToken,
+        session.accessToken,
+        verifier,
+        nonce,
+        liveChallenge.verifier,
+        liveChallenge.nonce,
+      ]) {
+        assert.equal(dump.includes(credential), false, 'credential in backup');
+        assert.equal(logs.includes(credential), false, 'credential in logs');
+      }
     },
   );
 
   await t.test(
     'QA-M1-010 rejects bad signature, issuer, audience, expiry, subject, email and presenter',
     async () => {
-      const before = await totalIdentities();
+      const before = await identityCounts();
       const now = Math.floor(Date.now() / 1000);
+      const { nonce, verifier } = await createChallenge();
+      const signed = (subject, overrides = {}, privateKey, header) =>
+        tokenFor(subject, { nonce, ...overrides }, privateKey, header);
       const invalidTokens = [
-        tokenFor('signature', {}, otherKeys.privateKey),
-        tokenFor('issuer', { iss: 'https://example.invalid' }),
-        tokenFor('audience', { aud: 'foreign.apps.googleusercontent.com' }),
-        tokenFor('expired', { iat: now - 200, exp: now - 1 }),
-        tokenFor('subject', { sub: undefined }),
-        tokenFor('blank-subject', { sub: ' ' }),
-        tokenFor('email-missing', { email: undefined }),
-        tokenFor('email-malformed', { email: 'malformed-email' }),
-        tokenFor('email-unverified', { email_verified: false }),
-        tokenFor('presenter', { azp: 'foreign.apps.googleusercontent.com' }),
-        tokenFor('presenter-malformed', { azp: null }),
-        tokenFor('algorithm', {}, keys.privateKey, { alg: 'none' }),
+        signed('signature', {}, otherKeys.privateKey),
+        signed('issuer', { iss: 'https://example.invalid' }),
+        signed('audience', { aud: 'foreign.apps.googleusercontent.com' }),
+        signed('expired', { iat: now - 200, exp: now - 1 }),
+        signed('subject', { sub: undefined }),
+        signed('blank-subject', { sub: ' ' }),
+        signed('email-missing', { email: undefined }),
+        signed('email-malformed', { email: 'malformed-email' }),
+        signed('email-unverified', { email_verified: false }),
+        signed('presenter', { azp: 'foreign.apps.googleusercontent.com' }),
+        signed('presenter-malformed', { azp: null }),
+        signed('algorithm', {}, keys.privateKey, { alg: 'none' }),
         'malformed',
       ];
-      for (const idToken of invalidTokens) {
-        await errorCode(await login(idToken), 401, 'GOOGLE_TOKEN_INVALID');
+      for (const [index, idToken] of invalidTokens.entries()) {
+        if (index === 9) await resetRateWindows();
+        await errorCode(
+          await login(idToken, verifier),
+          401,
+          'GOOGLE_TOKEN_INVALID',
+        );
       }
-      assert.equal(await totalIdentities(), before);
+      assert.deepEqual(await identityCounts(), before);
     },
   );
 
   await t.test(
     'validates auth body, JSON shape, duplicate fields, content type and size',
     async () => {
-      const body = (value, contentType = 'application/json') =>
-        request('/v1/auth/google', {
+      const body = (
+        value,
+        contentType = 'application/json',
+        path = '/v1/auth/google',
+      ) =>
+        request(path, {
           method: 'POST',
           headers: { 'Content-Type': contentType },
           body: value,
@@ -263,11 +377,42 @@ export async function testAuthCases(t, { admin, stopDatabase, startDatabase }) {
       for (const malformed of [
         '{}',
         '[]',
-        '{"idToken":42}',
-        '{"idToken":"value","role":"admin"}',
-        '{"idToken":"first","idToken":"second"}',
+        JSON.stringify({ idToken: 42, verifier: randomProof() }),
+        JSON.stringify({
+          idToken: 'value',
+          verifier: randomProof(),
+          role: 'admin',
+        }),
+        `{"idToken":"first","idToken":"second","verifier":"${randomProof()}"}`,
+        JSON.stringify({ idToken: 'value', verifier: 42 }),
       ]) {
         await errorCode(await body(malformed), 400, 'VALIDATION_ERROR');
+      }
+      for (const malformed of ['not-a-valid-proof', 'A'.repeat(42) + 'B']) {
+        await errorCode(
+          await login('value', malformed),
+          401,
+          'GOOGLE_TOKEN_INVALID',
+        );
+      }
+      for (const malformed of [
+        '{}',
+        JSON.stringify({ verifierDigest: 'A'.repeat(42) + 'B' }),
+        JSON.stringify({
+          verifierDigest: randomProof(),
+          verifier: randomProof(),
+        }),
+        `{"verifierDigest":"${randomProof()}","verifierDigest":"${randomProof()}"}`,
+      ]) {
+        await errorCode(
+          await body(
+            malformed,
+            'application/json',
+            '/v1/auth/google/challenge',
+          ),
+          400,
+          'VALIDATION_ERROR',
+        );
       }
       const secret = 'should-never-appear-in-parser-errors';
       const syntaxError = await body(`{"idToken":"${secret}"`);
@@ -290,10 +435,11 @@ export async function testAuthCases(t, { admin, stopDatabase, startDatabase }) {
     'QA-M1-011 certificate outage denies the exchange before writes',
     async () => {
       const before = await totalIdentities();
+      const { idToken, verifier } = await prepareLogin('google-unavailable');
       certsAvailable = false;
       try {
         await errorCode(
-          await login(tokenFor('google-unavailable')),
+          await login(idToken, verifier),
           503,
           'SERVICE_UNAVAILABLE',
         );
@@ -305,15 +451,20 @@ export async function testAuthCases(t, { admin, stopDatabase, startDatabase }) {
   );
 
   await t.test(
-    'QA-M1-012 and 021 concurrent synthetic retries retain one account and distinct sessions',
+    'QA-M1-012 concurrent distinct challenges retain one account and distinct sessions',
     async () => {
       const before = await totalIdentities();
-      const idToken = tokenFor('concurrent');
+      const firstAttempt = await prepareLogin('concurrent');
+      const secondAttempt = await prepareLogin('concurrent');
+      assert.notEqual(firstAttempt.nonce, secondAttempt.nonce);
       const [firstResponse, secondResponse] = await queueBehindLock(
         admin,
         ['LOCK TABLE goplan_data.users IN SHARE MODE'],
         'INSERT INTO goplan_data.users%',
-        [() => login(idToken), () => login(idToken)],
+        [
+          () => login(firstAttempt.idToken, firstAttempt.verifier),
+          () => login(secondAttempt.idToken, secondAttempt.verifier),
+        ],
       );
       assert.equal(firstResponse.status, 200);
       assert.equal(secondResponse.status, 200);
@@ -331,6 +482,212 @@ export async function testAuthCases(t, { admin, stopDatabase, startDatabase }) {
         [first.me.id],
       );
       assert.deepEqual(rows, [{ orphan: 0, sessions: 2 }]);
+    },
+  );
+
+  await t.test(
+    'QA-M1-021 requires the signed nonce, original verifier and an unexpired challenge',
+    async () => {
+      const before = await identityCounts();
+      const attempt = await prepareLogin('challenge-validation');
+      const otherAttempt = await prepareLogin('cleanup-witness');
+      const stored = await findChallenge(attempt.nonce);
+      assert.deepEqual(stored.nonce_digest, sha(attempt.nonce));
+      assert.deepEqual(stored.verifier_digest, sha(attempt.verifier));
+      for (const [idToken, verifier] of [
+        [tokenFor('nonce-absent'), attempt.verifier],
+        [
+          tokenFor('nonce-invalid', { nonce: 'not-base64url' }),
+          attempt.verifier,
+        ],
+        [tokenFor('nonce-wrong', { nonce: randomProof() }), attempt.verifier],
+        [otherAttempt.idToken, attempt.verifier],
+        [attempt.idToken, randomProof()],
+      ]) {
+        await errorCode(
+          await login(idToken, verifier),
+          401,
+          'GOOGLE_TOKEN_INVALID',
+        );
+        assert.deepEqual(await findChallenge(attempt.nonce), stored);
+      }
+      await expireChallenge(attempt.nonce);
+      await errorCode(
+        await login(attempt.idToken, attempt.verifier),
+        401,
+        'GOOGLE_TOKEN_INVALID',
+      );
+      assert.deepEqual(await identityCounts(), before);
+      const oldSource = sha(randomProof());
+      await admin.query(
+        `INSERT INTO goplan_data.google_auth_rate_windows
+           (operation, source_digest, window_start, attempts)
+         VALUES ('issue', $1, date_trunc('minute', clock_timestamp()) - interval '2 minutes', 1)`,
+        [oldSource],
+      );
+      await createChallenge();
+      assert.equal(await findChallenge(attempt.nonce), undefined);
+      assert.ok(await findChallenge(otherAttempt.nonce));
+      const oldWindow = await admin.query(
+        'SELECT FROM goplan_data.google_auth_rate_windows WHERE source_digest = $1',
+        [oldSource],
+      );
+      assert.equal(oldWindow.rowCount, 0);
+      assert.equal(
+        (await login(otherAttempt.idToken, otherAttempt.verifier)).status,
+        200,
+      );
+    },
+  );
+
+  await t.test(
+    'QA-M1-021 concurrent use and replay emit only one session; lost response requires a fresh challenge',
+    async () => {
+      const before = await identityCounts();
+      const attempt = await prepareLogin('concurrent-replay');
+      const use = () => login(attempt.idToken, attempt.verifier);
+      const responses = await queueBehindLock(
+        admin,
+        [
+          'SELECT nonce_digest FROM goplan_data.google_auth_challenges WHERE nonce_digest = $1 FOR UPDATE',
+          [sha(attempt.nonce)],
+        ],
+        'DELETE FROM goplan_data.google_auth_challenges%AND verifier_digest = $2%',
+        [use, use],
+      );
+      assert.deepEqual(
+        responses.map(({ status }) => status).sort(),
+        [200, 401],
+      );
+      const first = await responses.find(({ status }) => status === 200).json();
+      await errorCode(
+        responses.find(({ status }) => status === 401),
+        401,
+        'GOOGLE_TOKEN_INVALID',
+      );
+      assert.deepEqual(await identityCounts(), {
+        users: before.users + 1,
+        identities: before.identities + 1,
+        profiles: before.profiles,
+        sessions: before.sessions + 1,
+      });
+      await errorCode(await use(), 401, 'GOOGLE_TOKEN_INVALID');
+      assert.equal(await findChallenge(attempt.nonce), undefined);
+      const afterLostResponse = await exchange('concurrent-replay');
+      assert.equal(afterLostResponse.me.id, first.me.id);
+      assert.notEqual(afterLostResponse.accessToken, first.accessToken);
+      assert.deepEqual(await identityCounts(), {
+        users: before.users + 1,
+        identities: before.identities + 1,
+        profiles: before.profiles,
+        sessions: before.sessions + 2,
+      });
+    },
+  );
+
+  await t.test(
+    'QA-M1-021 failed session insert rolls back challenge consumption and account creation',
+    async () => {
+      const before = await identityCounts();
+      const attempt = await prepareLogin('challenge-rollback');
+      const stored = await findChallenge(attempt.nonce);
+      await admin.query(`
+        ALTER TABLE goplan_data.sessions
+        ADD CONSTRAINT qa_reject_new_session CHECK (false) NOT VALID
+      `);
+      try {
+        await errorCode(
+          await login(attempt.idToken, attempt.verifier),
+          503,
+          'SERVICE_UNAVAILABLE',
+        );
+        assert.deepEqual(await findChallenge(attempt.nonce), stored);
+        assert.deepEqual(await identityCounts(), before);
+      } finally {
+        await admin.query(`
+          ALTER TABLE goplan_data.sessions DROP CONSTRAINT qa_reject_new_session
+        `);
+      }
+      assert.equal(
+        (await login(attempt.idToken, attempt.verifier)).status,
+        200,
+      );
+      assert.equal(await findChallenge(attempt.nonce), undefined);
+      assert.deepEqual(await identityCounts(), {
+        users: before.users + 1,
+        identities: before.identities + 1,
+        profiles: before.profiles,
+        sessions: before.sessions + 1,
+      });
+    },
+  );
+
+  await t.test(
+    'QA-M1-021 server limits concurrent issuance and exchange by peer address',
+    async () => {
+      await avoidWindowBoundary();
+      const forwarded = (index) => ({
+        'X-Forwarded-For': '192.0.2.' + (index + 1),
+      });
+      const challengeResponses = await Promise.all(
+        Array.from({ length: 8 }, (_, index) =>
+          requestChallenge(randomProof(), forwarded(index)),
+        ),
+      );
+      for (const response of challengeResponses) {
+        if (response.status === 201) await response.json();
+        else await expectRateLimit(response);
+      }
+      assert.equal(
+        challengeResponses.filter(({ status }) => status === 201).length,
+        5,
+      );
+      await resetRateWindows();
+
+      const attempt = await prepareLogin('challenge-rate');
+      const before = await identityCounts();
+      await avoidWindowBoundary();
+      const exchangeResponses = await Promise.all(
+        Array.from({ length: 13 }, (_, index) =>
+          login(attempt.idToken, randomProof(), forwarded(index)),
+        ),
+      );
+      for (const response of exchangeResponses) {
+        if (response.status === 401)
+          await errorCode(response, 401, 'GOOGLE_TOKEN_INVALID');
+        else await expectRateLimit(response);
+      }
+      assert.equal(
+        exchangeResponses.filter(({ status }) => status === 401).length,
+        10,
+      );
+      assert.deepEqual(await identityCounts(), before);
+      assert.ok(await findChallenge(attempt.nonce));
+    },
+  );
+
+  await t.test(
+    'QA-M1-021 shared limits cap issuance and exchange before peer quotas are exhausted',
+    async () => {
+      await avoidWindowBoundary();
+      const attempt = await prepareLogin('challenge-global-rate');
+      const before = await identityCounts();
+      await errorCode(
+        await login(attempt.idToken, randomProof()),
+        401,
+        'GOOGLE_TOKEN_INVALID',
+      );
+      // Seed traffic from other peers only in the isolated database.
+      const global = await admin.query(`
+        UPDATE goplan_data.google_auth_rate_windows
+        SET attempts = CASE operation WHEN 'issue' THEN 30 ELSE 60 END
+        WHERE source_digest = decode('', 'hex')
+      `);
+      assert.equal(global.rowCount, 2);
+      await expectRateLimit(await requestChallenge(randomProof()));
+      await expectRateLimit(await login(attempt.idToken, attempt.verifier));
+      assert.ok(await findChallenge(attempt.nonce));
+      assert.deepEqual(await identityCounts(), before);
     },
   );
 
@@ -355,13 +712,15 @@ export async function testAuthCases(t, { admin, stopDatabase, startDatabase }) {
           )
         ).rows[0].total;
       const before = await countSessions();
+      await resetRateWindows();
       for (const state of ['suspended', 'deletion_requested', 'deleted']) {
         await admin.query(
           'UPDATE goplan_data.users SET administrative_status = $1 WHERE id = $2',
           [state, first.me.id],
         );
+        const { idToken, verifier } = await prepareLogin('email-first');
         await errorCode(
-          await login(tokenFor('email-first')),
+          await login(idToken, verifier),
           409,
           'ACCOUNT_UNAVAILABLE',
         );

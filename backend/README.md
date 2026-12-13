@@ -89,6 +89,10 @@ GP-ID-002 añade una migración de identidad a ese catálogo. Aplícala con `mig
 
 El módulo comprueba internamente la compatibilidad del esquema de identidad antes de ejecutar transacciones. `/health` y `/ready` conservan sus contratos. La política de acceso social exige cuenta habilitada, perfil completo y ambas verificaciones vigentes. Este incremento todavía carece de una fuente de verificaciones, así que el repositorio deniega elegibilidad. Las pruebas usan exclusivamente identidades y dominios sintéticos.
 
+### Desafío e intercambio Google
+
+GP-ID-003 agrega una migración para desafíos y contadores OAuth. Aplícala de forma explícita en la base aislada. `POST /v1/auth/google/challenge` emite un nonce de cinco minutos y `POST /v1/auth/google` consume el desafío junto con la emisión de sesión. La configuración por defecto mantiene Google deshabilitado. El acceso real exige desarrollo local controlado y las precondiciones de [QA-M1-071](../docs/design/m1/ANDROID_OAUTH.md#qa-m1-071--prueba-controlada-con-google-real). [Contrato y errores](../docs/design/m1/API_CONTRACTS.md#5-autenticación-y-sesiones-adr-0011-y-adr-0012)
+
 ## Verificar
 
 Ejecuta estos comandos desde `backend/`:

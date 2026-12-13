@@ -17,16 +17,21 @@ import { randomUUID } from 'node:crypto';
 import { IdentityUnavailableError } from '../identity/identity-store';
 import { isSessionToken } from '../identity/session.repository';
 import { AuthService } from './auth.service';
+import { GoogleAuthRateLimited } from './google-challenge.repository';
+import { isGoogleProof } from './google-proof';
 import {
+  GoogleAuthDisabled,
   GoogleVerificationUnavailable,
   InvalidGoogleToken,
 } from './google-token-verifier';
 
 const maxBodyBytes = 32 * 1024;
-// Only one JSON string member is allowed. Inspect the raw object before the
-// JSON decoder's duplicate-key behavior can hide an extra value.
-const singleStringMember =
-  /^\s*\{\s*"(?:[^"\\]|\\.)*"\s*:\s*"(?:[^"\\]|\\.)*"\s*\}\s*$/;
+// Count the members in the raw object so duplicate keys cannot be lost in JSON decoding.
+const stringMember = String.raw`"(?:[^"\\]|\\.)*"\s*:\s*"(?:[^"\\]|\\.)*"`;
+const oneMember = new RegExp(String.raw`^\s*\{\s*${stringMember}\s*\}\s*$`);
+const twoMembers = new RegExp(
+  String.raw`^\s*\{\s*${stringMember}\s*,\s*${stringMember}\s*\}\s*$`,
+);
 
 function authError(
   status: number,
@@ -56,6 +61,30 @@ function assertEmptyBody(request: NodeRequest) {
     throw invalidRequest();
 }
 
+function googleBody(request: NodeRequest, allowedShape: RegExp) {
+  assertNoQuery(request);
+  if (
+    !/^application\/json(?:\s*;|$)/i.test(request.headers['content-type'] ?? '')
+  ) {
+    throw authError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Se requiere JSON.');
+  }
+  const raw = request.rawBody;
+  if (raw && raw.length > maxBodyBytes) {
+    throw authError(
+      413,
+      'PAYLOAD_TOO_LARGE',
+      'La solicitud excede el tamaño permitido.',
+    );
+  }
+  if (!raw || !allowedShape.test(raw.toString('utf8'))) throw invalidRequest();
+  return request.body as Record<string, unknown> | undefined;
+}
+
+function socketSource(request: NodeRequest): string {
+  const address = request.socket.remoteAddress;
+  return address?.replace(/^::ffff:/, '') ?? '';
+}
+
 function bearer(request: NodeRequest): string {
   const value = request.headers.authorization;
   if (!value)
@@ -75,8 +104,23 @@ function invalidSession() {
   return authError(401, 'SESSION_INVALID', 'La sesión no es válida.');
 }
 
-function toHttpError(error: unknown): HttpException {
+function toHttpError(error: unknown, response?: NodeResponse): HttpException {
   if (error instanceof HttpException) return error;
+  if (error instanceof GoogleAuthRateLimited) {
+    response?.setHeader('Retry-After', error.retryAfterSeconds.toString());
+    return authError(
+      429,
+      'GOOGLE_AUTH_RATE_LIMITED',
+      'Espera antes de volver a intentar.',
+    );
+  }
+  if (error instanceof GoogleAuthDisabled) {
+    return authError(
+      503,
+      'GOOGLE_AUTH_DISABLED',
+      'El acceso con Google no está disponible.',
+    );
+  }
   if (error instanceof InvalidGoogleToken) {
     return authError(
       401,
@@ -105,6 +149,7 @@ export class AuthTransportFilter extends BaseExceptionFilter {
     const path = request.url?.split('?')[0]?.replace(/\/$/, '');
     if (
       path !== '/v1/auth/google' &&
+      path !== '/v1/auth/google/challenge' &&
       path !== '/v1/auth/logout' &&
       path !== '/v1/me'
     ) {
@@ -154,37 +199,46 @@ export class AuthTransportFilter extends BaseExceptionFilter {
 export class AuthController {
   constructor(@Inject(AuthService) private readonly auth: AuthService) {}
 
+  @Post('auth/google/challenge')
+  @HttpCode(201)
+  @Header('Cache-Control', 'no-store')
+  async challenge(
+    @Req() request: NodeRequest,
+    @Res({ passthrough: true }) response: NodeResponse,
+  ) {
+    try {
+      const payload = googleBody(request, oneMember);
+      if (!isGoogleProof(payload?.verifierDigest)) throw invalidRequest();
+      return await this.auth.challenge(
+        payload.verifierDigest,
+        socketSource(request),
+      );
+    } catch (error) {
+      throw toHttpError(error, response);
+    }
+  }
+
   @Post('auth/google')
   @HttpCode(200)
   @Header('Cache-Control', 'no-store')
-  async google(@Req() request: NodeRequest) {
+  async google(
+    @Req() request: NodeRequest,
+    @Res({ passthrough: true }) response: NodeResponse,
+  ) {
     try {
-      assertNoQuery(request);
+      const payload = googleBody(request, twoMembers);
       if (
-        !/^application\/json(?:\s*;|$)/i.test(
-          request.headers['content-type'] ?? '',
-        )
-      ) {
-        throw authError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Se requiere JSON.');
-      }
-      const raw = request.rawBody;
-      if (raw && raw.length > maxBodyBytes) {
-        throw authError(
-          413,
-          'PAYLOAD_TOO_LARGE',
-          'La solicitud excede el tamaño permitido.',
-        );
-      }
-      const payload = request.body as { idToken?: unknown } | undefined;
-      if (
-        !raw ||
-        !singleStringMember.test(raw.toString('utf8')) ||
         typeof payload?.idToken !== 'string' ||
+        typeof payload.verifier !== 'string' ||
         !payload.idToken.trim()
       ) {
         throw invalidRequest();
       }
-      const result = await this.auth.exchange(payload.idToken);
+      const result = await this.auth.exchange(
+        payload.idToken,
+        payload.verifier,
+        socketSource(request),
+      );
       if (!result)
         throw authError(
           409,
@@ -193,7 +247,7 @@ export class AuthController {
         );
       return result;
     } catch (error) {
-      throw toHttpError(error);
+      throw toHttpError(error, response);
     }
   }
 

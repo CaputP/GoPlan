@@ -1,5 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -67,7 +70,7 @@ final sessionStorageProvider = Provider<SessionStorage>(
 );
 
 final googleIdentitySourceProvider = Provider<GoogleIdentitySource>(
-  (ref) => const DisabledGoogleIdentitySource(),
+  (ref) => GoogleIdentitySource.fromConfig(ref.watch(appConfigProvider)),
 );
 
 final authProvider = NotifierProvider<AuthController, AuthState>(
@@ -148,9 +151,17 @@ class AuthController extends Notifier<AuthState> {
       final storage = ref.read(sessionStorageProvider);
       final backend = _backend;
       try {
-        final idToken = await source.requestIdToken();
+        if (!source.available) throw const GoogleIdentityUnavailable();
+        final random = Random.secure();
+        final verifier = _base64Url(
+          List.generate(32, (_) => random.nextInt(256)),
+        );
+        final digest = _base64Url(sha256.convert(ascii.encode(verifier)).bytes);
+        final nonce = await api.challenge(digest);
+        if (!ref.mounted) return const AuthState.signedOut();
+        final idToken = await source.requestIdToken(nonce);
         if (idToken == null || !ref.mounted) return const AuthState.signedOut();
-        final result = await api.exchange(idToken);
+        final result = await api.exchange(idToken, verifier);
         try {
           await storage.save((token: result.token, backend: backend));
         } on Exception {
@@ -240,4 +251,7 @@ class AuthController extends Notifier<AuthState> {
           ? AuthNotice.invalidResponse
           : AuthNotice.network,
   };
+
+  String _base64Url(List<int> bytes) =>
+      base64Url.encode(bytes).split('=').first;
 }

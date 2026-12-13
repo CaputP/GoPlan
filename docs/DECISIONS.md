@@ -98,6 +98,12 @@ Dirección técnica ratificó los seis identificadores y proporcionó sus enunci
 | GP-DEC-025 | Confirmada | Usar un proyecto Google Cloud separado para desarrollo, audiencia externa, identidad básica y acceso real controlado. |
 | GP-DEC-026 | Confirmada | No emitir sesiones para cuentas suspendidas o en eliminación hasta aprobar soporte restringido. |
 | GP-DEC-027 | Confirmada | Ratificar los tres endpoints iniciales de D05 y exigir protección verificable contra replay antes de habilitar OAuth real. |
+| GP-DEC-028 | Confirmada | Usar Credential Manager nativo en Android mediante Platform Channels, con nonce fresco generado por el servidor en cada intento. |
+| GP-DEC-029 | Confirmada | Incorporar `POST /v1/auth/google/challenge` y exigir el verificador del intento en `POST /v1/auth/google`. |
+| GP-DEC-030 | Confirmada | Persistir desafíos de un solo uso en PostgreSQL con vencimiento, límites, consumo atómico con la emisión de sesión y limpieza. |
+| GP-DEC-031 | Confirmada | Permitir OAuth real exclusivamente en desarrollo controlado, después de superar las pruebas de seguridad. Producción y CI deben mantenerlo deshabilitado. |
+
+Dirección ratificó GP-DEC-028–031 el 13 de diciembre de 2026 en la solicitud de protección contra replay de GP-ID-003. [ADR-0012](adr/ADR-0012-proteccion-replay-oauth.md) · [D05 §5](design/m1/API_CONTRACTS.md#5-autenticación-y-sesiones-adr-0011-y-adr-0012)
 
 La solicitud de la etapa 1 ordena adoptar `pe.goplan.app` como identificador Android, verificar su disponibilidad hasta donde permitan las fuentes, obtener las huellas públicas del certificado de depuración existente y documentar la futura configuración OAuth. La etapa abarca preparación y validación local de Android. [Estado de GP-ID-003](PROJECT_STATUS.md#gp-id-003)
 

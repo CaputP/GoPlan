@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:goplan/app/app_router.dart';
@@ -40,25 +43,44 @@ class MemoryStorage implements SessionStorage {
 
 class SyntheticGoogle implements GoogleIdentitySource {
   String? idToken = 'synthetic-google-id-token';
+  final nonces = <String>[];
 
   @override
   bool get available => true;
 
   @override
-  Future<String?> requestIdToken() async => idToken;
+  Future<String?> requestIdToken(String nonce) async {
+    nonces.add(nonce);
+    return idToken;
+  }
 }
 
 class SyntheticApi implements AuthApi {
   final received = <String>[];
+  final verifierDigests = <String>[];
+  final verifiers = <String>[];
   AuthUser user = ada;
+  ApiException? challengeFailure;
   ApiException? meFailure;
   ApiException? exchangeFailure;
   ApiException? logoutFailure;
   MemoryStorage? storage;
+  Completer<void>? waitForChallenge;
 
   @override
-  Future<AuthExchange> exchange(String googleIdToken) async {
+  Future<String> challenge(String verifierDigest) async {
+    received.add('challenge');
+    verifierDigests.add(verifierDigest);
+    await waitForChallenge?.future;
+    final failure = challengeFailure;
+    if (failure != null) throw failure;
+    return verifierDigest;
+  }
+
+  @override
+  Future<AuthExchange> exchange(String googleIdToken, String verifier) async {
     received.add('exchange:$googleIdToken');
+    verifiers.add(verifier);
     final failure = exchangeFailure;
     if (failure != null) throw failure;
     return (token: token, user: user);
@@ -130,11 +152,11 @@ void main() {
       expect(scope.read(authProvider).notice, AuthNotice.rateLimited);
       api.exchangeFailure = null;
       await controller.signIn();
-      expect(api.received, hasLength(1));
-      await Future<void>.delayed(const Duration(seconds: 1));
-      expect(api.received, hasLength(1));
-      await controller.signIn();
       expect(api.received, hasLength(2));
+      await Future<void>.delayed(const Duration(seconds: 1));
+      expect(api.received, hasLength(2));
+      await controller.signIn();
+      expect(api.received, hasLength(4));
       expect(scope.read(authProvider).user, ada);
     },
   );
@@ -155,13 +177,14 @@ void main() {
     },
   );
   test(
-    'a public client ID does not enable the production composition',
+    'the production composition rejects even explicit OAuth opt-in',
     () async {
       const clientId = '123-fixture.apps.googleusercontent.com';
       final config = AppConfig.parse(
         appEnv: 'production',
-        apiBaseUrl: apiBase,
+        apiBaseUrl: 'https://localhost:3000',
         googleOAuthWebClientId: clientId,
+        googleOAuthEnabled: true,
       );
       expect(config.googleOAuthWebClientId, clientId);
       final api = SyntheticApi();
@@ -180,31 +203,138 @@ void main() {
     },
   );
 
-  test('Google cancellation leaves no session and sends no request', () async {
-    final storage = MemoryStorage();
-    final api = SyntheticApi();
-    final scope = createScope(storage, api, SyntheticGoogle()..idToken = null);
-    await settled(scope);
-    await scope.read(authProvider.notifier).signIn();
-    expect(scope.read(authProvider).phase, AuthPhase.signedOut);
-    expect(scope.read(authProvider).notice, isNull);
-    expect(storage.current, isNull);
-    expect(api.received, isEmpty);
+  test('native OAuth requires Android debug and explicit local opt-in', () {
+    final cases = [
+      (
+        'development',
+        'http://localhost:3000',
+        true,
+        TargetPlatform.android,
+        true,
+      ),
+      (
+        'development',
+        'http://localhost:3000',
+        false,
+        TargetPlatform.android,
+        false,
+      ),
+      ('development', 'http://localhost:3000', true, TargetPlatform.iOS, false),
+      (
+        'development',
+        'https://example.test',
+        true,
+        TargetPlatform.android,
+        false,
+      ),
+      ('test', 'http://localhost:3000', true, TargetPlatform.android, false),
+    ];
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    for (final (env, url, enabled, platform, available) in cases) {
+      debugDefaultTargetPlatformOverride = platform;
+      final source = GoogleIdentitySource.fromConfig(
+        AppConfig.parse(
+          appEnv: env,
+          apiBaseUrl: url,
+          googleOAuthEnabled: enabled,
+          googleOAuthWebClientId: '123-fixture.apps.googleusercontent.com',
+        ),
+      );
+      expect(
+        source.available,
+        available,
+        reason: '$env $url $enabled $platform',
+      );
+    }
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    final missingClient = AppConfig.parse(
+      appEnv: 'development',
+      googleOAuthEnabled: true,
+    );
+    expect(GoogleIdentitySource.fromConfig(missingClient).available, isFalse);
   });
 
   test(
-    'ambiguous login timeout never retries the exchange automatically',
+    'Google cancellation sends only a challenge and leaves no session',
+    () async {
+      final storage = MemoryStorage();
+      final api = SyntheticApi();
+      final scope = createScope(
+        storage,
+        api,
+        SyntheticGoogle()..idToken = null,
+      );
+      await settled(scope);
+      await scope.read(authProvider.notifier).signIn();
+      expect(scope.read(authProvider).phase, AuthPhase.signedOut);
+      expect(scope.read(authProvider).notice, isNull);
+      expect(storage.current, isNull);
+      expect(api.received, ['challenge']);
+      expect(api.verifiers, isEmpty);
+    },
+  );
+
+  test(
+    'ambiguous login timeout requires a new verifier and nonce on manual retry',
     () async {
       final storage = MemoryStorage();
       final api = SyntheticApi()
         ..exchangeFailure = const ApiException(ApiFailure.timeout);
-      final scope = createScope(storage, api, SyntheticGoogle());
+      final google = SyntheticGoogle();
+      final scope = createScope(storage, api, google);
       await settled(scope);
       await scope.read(authProvider.notifier).signIn();
       expect(scope.read(authProvider).phase, AuthPhase.signedOut);
       expect(scope.read(authProvider).notice, AuthNotice.network);
       expect(storage.current, isNull);
-      expect(api.received, ['exchange:synthetic-google-id-token']);
+      expect(api.received, ['challenge', 'exchange:synthetic-google-id-token']);
+
+      api.exchangeFailure = null;
+      await scope.read(authProvider.notifier).signIn();
+      expect(scope.read(authProvider).user, ada);
+      expect(api.verifierDigests.toSet(), hasLength(2));
+      expect(api.verifiers.toSet(), hasLength(2));
+      expect(google.nonces, api.verifierDigests);
+      for (final (index, verifier) in api.verifiers.indexed) {
+        expect(verifier, hasLength(43));
+        expect(base64Url.decode(base64Url.normalize(verifier)), hasLength(32));
+        final digest = sha256.convert(ascii.encode(verifier)).bytes;
+        expect(
+          api.verifierDigests[index],
+          base64Url.encode(digest).split('=').first,
+        );
+      }
+    },
+  );
+
+  test('an unavailable challenge never opens Credential Manager', () async {
+    final google = SyntheticGoogle();
+    final api = SyntheticApi()
+      ..challengeFailure = const ApiException(ApiFailure.http, statusCode: 503);
+    final scope = createScope(MemoryStorage(), api, google);
+    await settled(scope);
+    await scope.read(authProvider.notifier).signIn();
+    expect(scope.read(authProvider).notice, AuthNotice.network);
+    expect(api.received, ['challenge']);
+    expect(google.nonces, isEmpty);
+  });
+
+  test(
+    'simultaneous taps share neither a second challenge nor exchange',
+    () async {
+      final gate = Completer<void>();
+      final google = SyntheticGoogle();
+      final api = SyntheticApi()..waitForChallenge = gate;
+      final scope = createScope(MemoryStorage(), api, google);
+      await settled(scope);
+      final controller = scope.read(authProvider.notifier);
+      final signIn = controller.signIn();
+      await controller.signIn();
+      expect(api.received, ['challenge']);
+      gate.complete();
+      await signIn;
+      expect(api.received, ['challenge', 'exchange:synthetic-google-id-token']);
+      expect(google.nonces, hasLength(1));
     },
   );
 
@@ -304,8 +434,10 @@ void main() {
       await controller.signIn();
       expect(scope.read(authProvider).user, luis);
       expect(api.received, [
+        'challenge',
         'exchange:synthetic-google-id-token',
         'logout:$token',
+        'challenge',
         'exchange:synthetic-google-id-token',
       ]);
     },
@@ -337,26 +469,114 @@ void main() {
       'status',
       302,
     );
+    await expectLater(api.challenge(token), throwsA(redirect));
     await expectLater(
-      api.exchange('fixture-google-id-token'),
+      api.exchange('fixture-google-id-token', token),
       throwsA(redirect),
     );
     await expectLater(api.me(token), throwsA(redirect));
     await expectLater(api.logout(token), throwsA(redirect));
     expect(requests.map((r) => r.uri.toString()), [
+      '${apiBase}v1/auth/google/challenge',
       '${apiBase}v1/auth/google',
       '${apiBase}v1/me',
       '${apiBase}v1/auth/logout',
     ]);
     expect(requests.map((r) => r.followRedirects), everyElement(isFalse));
-    expect(requests.first.data, {'idToken': 'fixture-google-id-token'});
-    expect(requests.first.headers['Authorization'], isNull);
+    expect(requests[0].data, {'verifierDigest': token});
+    expect(requests[1].data, {
+      'idToken': 'fixture-google-id-token',
+      'verifier': token,
+    });
     expect(
-      requests.skip(1).map((r) => r.headers['Authorization']),
+      requests.take(2).map((r) => r.headers['Authorization']),
+      everyElement(isNull),
+    );
+    expect(
+      requests.skip(2).map((r) => r.headers['Authorization']),
       everyElement('Bearer $token'),
     );
     expect(dio.options.headers['Authorization'], isNull);
   });
+
+  test(
+    'challenge requires a 201 response with a canonical nonce and UTC expiry',
+    () async {
+      final dio = Dio();
+      addTearDown(() => dio.close(force: true));
+      Object? response = {
+        'nonce': token,
+        'expiresAt': '2026-12-13T12:05:00.000Z',
+      };
+      var status = 201;
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (request, handler) {
+            handler.resolve(
+              Response<Object?>(
+                requestOptions: request,
+                data: response,
+                statusCode: status,
+              ),
+            );
+          },
+        ),
+      );
+      final api = DioAuthApi(dio, Uri.parse(apiBase));
+      expect(await api.challenge(token), token);
+      for (final data in [
+        {
+          'nonce': '${token.substring(1)}B',
+          'expiresAt': '2026-12-13T12:05:00.000Z',
+        },
+        {'nonce': token},
+        {'nonce': token, 'expiresAt': 'tomorrow'},
+      ]) {
+        response = data;
+        await expectLater(
+          api.challenge(token),
+          throwsA(
+            isA<ApiException>().having(
+              (error) => error.failure,
+              'failure',
+              ApiFailure.invalidResponse,
+            ),
+          ),
+        );
+      }
+      status = 200;
+      await expectLater(api.challenge(token), throwsA(isA<ApiException>()));
+    },
+  );
+
+  testWidgets(
+    'Android bridge forwards the nonce and sanitizes platform errors',
+    (tester) async {
+      const channel = MethodChannel('pe.goplan.app/google_identity');
+      const webClientId = '123-fixture.apps.googleusercontent.com';
+      final messenger = tester.binding.defaultBinaryMessenger;
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        expect(call.method, 'requestIdToken');
+        expect(call.arguments, {'serverClientId': webClientId, 'nonce': token});
+        return 'synthetic-google-id-token';
+      });
+      const source = AndroidGoogleIdentitySource(webClientId);
+      expect(await source.requestIdToken(token), 'synthetic-google-id-token');
+      messenger.setMockMethodCallHandler(channel, (_) async => null);
+      expect(await source.requestIdToken(token), isNull);
+      messenger.setMockMethodCallHandler(channel, (_) async {
+        throw PlatformException(
+          code: 'fixture-error',
+          details: 'synthetic-token',
+        );
+      });
+      await expectLater(
+        source.requestIdToken(token),
+        throwsA(isA<GoogleIdentityUnavailable>()),
+      );
+    },
+  );
 
   testWidgets(
     'protected route redirects to access and responds to sign-in and logout',

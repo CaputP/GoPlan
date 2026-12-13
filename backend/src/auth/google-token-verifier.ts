@@ -1,23 +1,41 @@
 import { OAuth2Client } from 'google-auth-library';
 import type { Certificates } from 'google-auth-library';
 import type { GoogleIdentityClaims } from '../identity/identity.repository';
+import { isGoogleProof } from './google-proof';
 
 export const GOOGLE_TOKEN_VERIFIER = Symbol('GOOGLE_TOKEN_VERIFIER');
 
-export interface GoogleTokenVerifier {
-  verify(idToken: string): Promise<GoogleIdentityClaims>;
+interface VerifiedGoogleClaims extends GoogleIdentityClaims {
+  nonce: string;
 }
 
+export interface GoogleTokenVerifier {
+  readonly enabled: boolean;
+  verify(idToken: string): Promise<VerifiedGoogleClaims>;
+}
+
+export class GoogleAuthDisabled extends Error {}
 export class InvalidGoogleToken extends Error {}
 export class GoogleVerificationUnavailable extends Error {}
 
 export class DisabledGoogleTokenVerifier implements GoogleTokenVerifier {
+  readonly enabled = false;
+
   async verify(): Promise<never> {
-    throw new GoogleVerificationUnavailable();
+    throw new GoogleAuthDisabled();
   }
 }
 
 const clientIdPattern = /^[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/;
+
+function isGoogleSubject(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= 255 &&
+    !/[^\x21-\x7E]/.test(value)
+  );
+}
 
 export function readGoogleOAuthEnv(env: NodeJS.ProcessEnv) {
   const webClientId = env.GOOGLE_OAUTH_WEB_CLIENT_ID || undefined;
@@ -36,11 +54,42 @@ export function readGoogleOAuthEnv(env: NodeJS.ProcessEnv) {
   return { webClientId, androidClientId };
 }
 
-/**
- * Cryptographic verifier exercised by the test composition. Its Google certificate
- * source will only be wired once the replay protocol is approved and validated.
- */
+export function createGoogleTokenVerifier(
+  env: NodeJS.ProcessEnv,
+): GoogleTokenVerifier {
+  const { webClientId, androidClientId } = readGoogleOAuthEnv(env);
+  if (
+    env.GOOGLE_OAUTH_ENABLED !== 'true' ||
+    env.NODE_ENV !== 'development' ||
+    (env.HOST !== '127.0.0.1' && env.HOST !== '::1') ||
+    env.CI !== undefined ||
+    env.GITHUB_ACTIONS !== undefined ||
+    !webClientId ||
+    !androidClientId
+  ) {
+    return new DisabledGoogleTokenVerifier();
+  }
+
+  const subjects = env.GOOGLE_OAUTH_ALLOWED_SUBJECTS?.split(',').map(
+    (subject) => subject.trim(),
+  );
+  if (
+    !subjects?.length ||
+    subjects.some((subject) => !isGoogleSubject(subject))
+  ) {
+    return new DisabledGoogleTokenVerifier();
+  }
+
+  return new GoogleIdTokenVerifier(
+    webClientId,
+    androidClientId,
+    undefined,
+    new Set(subjects),
+  );
+}
+
 export class GoogleIdTokenVerifier implements GoogleTokenVerifier {
+  readonly enabled = true;
   private readonly client = new OAuth2Client();
 
   constructor(
@@ -48,10 +97,14 @@ export class GoogleIdTokenVerifier implements GoogleTokenVerifier {
     private readonly androidClientId?: string,
     private readonly certificates: () => Promise<Certificates> = async () =>
       (await this.client.getFederatedSignonCertsAsync()).certs,
+    private readonly allowedSubjects?: ReadonlySet<string>,
   ) {}
 
-  async verify(idToken: string): Promise<GoogleIdentityClaims> {
-    if (!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(idToken)) {
+  async verify(idToken: string): Promise<VerifiedGoogleClaims> {
+    if (
+      idToken !== idToken.trim() ||
+      !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(idToken)
+    ) {
       throw new InvalidGoogleToken();
     }
     try {
@@ -90,8 +143,9 @@ export class GoogleIdTokenVerifier implements GoogleTokenVerifier {
         (payload.azp !== undefined &&
           payload.azp !== this.webClientId &&
           payload.azp !== this.androidClientId) ||
-        typeof payload.sub !== 'string' ||
-        !/^[\x21-\x7E]{1,255}$/.test(payload.sub) ||
+        !isGoogleSubject(payload.sub) ||
+        (this.allowedSubjects && !this.allowedSubjects.has(payload.sub)) ||
+        !isGoogleProof(payload.nonce) ||
         typeof payload.email !== 'string' ||
         payload.email.length > 254 ||
         /\p{Cc}/u.test(payload.email) ||
@@ -101,6 +155,7 @@ export class GoogleIdTokenVerifier implements GoogleTokenVerifier {
         throw new InvalidGoogleToken();
 
       return {
+        nonce: payload.nonce,
         subject: payload.sub,
         loginEmail: payload.email,
         emailVerified: true,

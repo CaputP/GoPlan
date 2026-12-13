@@ -5,6 +5,7 @@ class AppConfig {
     this.environment,
     this.apiBaseUrl,
     this.googleOAuthWebClientId,
+    this.googleOAuthEnabled,
   );
 
   factory AppConfig.fromEnvironment() => AppConfig.parse(
@@ -20,12 +21,14 @@ class AppConfig {
     googleOAuthWebClientId: const String.fromEnvironment(
       'GOOGLE_OAUTH_WEB_CLIENT_ID',
     ),
+    googleOAuthEnabled: const bool.fromEnvironment('GOOGLE_OAUTH_ENABLED'),
   );
 
   factory AppConfig.parse({
     required String appEnv,
     String? apiBaseUrl,
     String googleOAuthWebClientId = '',
+    bool googleOAuthEnabled = false,
   }) {
     final environment = switch (appEnv) {
       'development' => AppEnvironment.development,
@@ -67,12 +70,20 @@ class AppConfig {
       environment,
       baseUrl,
       googleOAuthWebClientId.isEmpty ? null : googleOAuthWebClientId,
+      googleOAuthEnabled,
     );
   }
 
   final AppEnvironment environment;
   final Uri apiBaseUrl;
   final String? googleOAuthWebClientId;
+  final bool googleOAuthEnabled;
+
+  bool get allowsLocalGoogleOAuth =>
+      googleOAuthEnabled &&
+      environment == AppEnvironment.development &&
+      googleOAuthWebClientId != null &&
+      const {'localhost', '127.0.0.1', '::1'}.contains(apiBaseUrl.host);
 
   bool get diagnosticsEnabled =>
       environment != AppEnvironment.production &&

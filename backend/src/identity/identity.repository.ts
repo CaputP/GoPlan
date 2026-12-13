@@ -14,6 +14,12 @@ export interface GoogleIdentityClaims {
   hostedDomain?: string;
 }
 
+type AccountOperation<T> = (
+  client: PoolClient,
+  userId: string,
+  status: string | undefined,
+) => Promise<T>;
+
 interface ProfileChanges {
   givenNames?: string | null;
   familyNames?: string | null;
@@ -45,20 +51,27 @@ export class IdentityRepository {
     return this.withGoogleAccount(claims, async (_client, userId) => userId);
   }
 
+  withGoogleAccount<T>(
+    claims: GoogleIdentityClaims,
+    operation: AccountOperation<T>,
+  ): Promise<T>;
+  withGoogleAccount<T>(
+    claims: GoogleIdentityClaims,
+    operation: AccountOperation<T>,
+    beforeResolve: (client: PoolClient) => Promise<boolean>,
+  ): Promise<T | undefined>;
   async withGoogleAccount<T>(
     claims: GoogleIdentityClaims,
-    operation: (
-      client: PoolClient,
-      userId: string,
-      status: string | undefined,
-    ) => Promise<T>,
-  ): Promise<T> {
+    operation: AccountOperation<T>,
+    beforeResolve?: (client: PoolClient) => Promise<boolean>,
+  ): Promise<T | undefined> {
     const { subject, loginEmail, emailVerified, hostedDomain = null } = claims;
     if (!subject.trim() || !loginEmail.trim())
       throw new Error('Identidad incompleta.');
 
     const resolve = () =>
       this.store.transaction(async (client) => {
+        if (beforeResolve && !(await beforeResolve(client))) return undefined;
         const existing = await client.query<{ user_id: string }>(
           "SELECT user_id FROM goplan_data.google_identities WHERE provider = 'google' AND subject = $1",
           [subject],

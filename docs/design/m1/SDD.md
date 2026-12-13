@@ -70,11 +70,11 @@ Conservar el tema, marca y componentes actuales. Revisar el Figma oficial antes 
 
 ### 3.1 Intercambio de identidad
 
-1. Flutter usa el plugin oficial `google_sign_in` (candidato; validar versión, plataforma y configuración antes de instalar). Solicita únicamente identidad básica; no acceso a Gmail, Drive o contactos.
-2. Google devuelve un ID token destinado al cliente servidor de GoPlan. Flutter lo envía exclusivamente al endpoint de intercambio, por HTTPS en producción. Nunca lo usa como sesión permanente de GoPlan.
-3. NestJS valida criptográficamente el token mediante una biblioteca oficial de Google (candidata `google-auth-library`); firma y claves vigentes, emisor permitido, audiencia exacta autorizada, expiración y `sub` no vacío. Validar `azp` cuando proceda según el flujo. No confiar en datos de perfil enviados separadamente por Flutter. Evaluar protección de replay y nonce según capacidades documentadas del SDK/flujo elegido antes de producción; pruebas de reintentos, tokens robados/expirados y audiencia incorrecta. No aceptar un token de un cliente ajeno.
-4. Resolver la identidad por `(provider='google', subject=sub)` en transacción con restricción única. Normalizar el emisor Google validado. No fusionar ni transferir cuentas por coincidencia de correo. Si cambia el correo, comprobar efectos sobre la verificación universitaria y no trasladar una verificación a otra identidad por inferencia. Si faltan campos básicos, permitir completarlos.
-5. Emitir sesión propia de GoPlan; devolver estado de perfil, verificaciones y capacidades actuales. La autenticación nunca aprueba automáticamente la edad ni un dominio universitario mixto.
+1. Flutter genera un verificador aleatorio de 256 bits conservado en memoria por intento. Envía solo su digest SHA-256 a `POST /v1/auth/google/challenge` y recibe un nonce fresco con vigencia de cinco minutos.
+2. Android debug obtiene el ID token de identidad básica con Credential Manager mediante Platform Channels, pasando el nonce y el Client ID Web al SDK. Flutter envía el ID token y el verificador original solo al backend de GoPlan. Cada reintento explícito inicia un desafío nuevo.
+3. NestJS valida firma, emisor, audiencia, expiración, `sub`, correo y `azp` cuando corresponde mediante `google-auth-library`. Obtiene el nonce del payload firmado y valida ambos digests y el vencimiento contra PostgreSQL.
+4. El servidor consume el desafío, resuelve la identidad por `(google, sub)` y emite la sesión opaca en una transacción. Una cuenta existente conserva su identidad aunque cambie su correo. Si la persistencia falla, se revierte el consumo y los cambios de identidad y sesión.
+5. La respuesta incluye el perfil propio, verificaciones y capacidades actuales. El login mantiene la denegación social cuando faltan las verificaciones. GP-DEC-031 limita OAuth real al desarrollo controlado después de las pruebas de seguridad. [ADR-0012](../../adr/ADR-0012-proteccion-replay-oauth.md)
 
 ### 3.2 Elección de sesión
 
@@ -211,7 +211,7 @@ Conservar GP-ID-001 como historia padre/épica de identidad; los siguientes IDs 
 |---|---|---|---|
 | 0 | GP-DB-002 | Migraciones formales y rol separado, sin tablas de negocio | ADR-0010 aceptado, GP-DB-001, habilitación técnica |
 | 1 | GP-ID-002 | Esquema mínimo cuenta/identidad/perfil/sesión, acceso de prueba y política base | GP-DB-002, SDD y contratos aceptados |
-| 2 | GP-ID-003 | Intercambio Google y sesión propia, login Flutter | GP-ID-002, ADR-0011, configuración OAuth de pruebas |
+| 2 | GP-ID-003 | Desafío de un solo uso, intercambio Google, sesión propia y login Android/Flutter | GP-ID-002, ADR-0011, ADR-0012, configuración OAuth de pruebas |
 | 3 | GP-ID-004 | Catálogo y perfil completo | GP-ID-002/003, reglas de perfil |
 | 4 | GP-ID-005 | Verificación universitaria híbrida, desafíos y vigencia | GP-ID-004, políticas de dominio y contrato de correo para operación real |
 | 5 | GP-ID-006 | Edad manual y revisión administrativa, auditoría | GP-ID-004, roles y política de evidencia para operación real |

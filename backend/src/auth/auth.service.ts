@@ -5,7 +5,13 @@ import {
   idleTimeoutSeconds,
   SessionRepository,
 } from '../identity/session.repository';
-import { GOOGLE_TOKEN_VERIFIER } from './google-token-verifier';
+import { GoogleChallengeRepository } from './google-challenge.repository';
+import { isGoogleProof } from './google-proof';
+import {
+  GOOGLE_TOKEN_VERIFIER,
+  GoogleAuthDisabled,
+  InvalidGoogleToken,
+} from './google-token-verifier';
 import type { GoogleTokenVerifier } from './google-token-verifier';
 
 function unstartedVerification() {
@@ -23,14 +29,25 @@ export class AuthService {
     @Inject(GOOGLE_TOKEN_VERIFIER) private readonly google: GoogleTokenVerifier,
     @Inject(IdentityRepository) private readonly identities: IdentityRepository,
     @Inject(SessionRepository) private readonly sessions: SessionRepository,
+    @Inject(GoogleChallengeRepository)
+    private readonly challenges: GoogleChallengeRepository,
   ) {}
 
-  async exchange(idToken: string) {
+  async challenge(verifierDigest: string, source: string) {
+    if (!this.google.enabled) throw new GoogleAuthDisabled();
+    await this.challenges.checkRateLimit('issue', source);
+    return this.challenges.issue(verifierDigest);
+  }
+
+  async exchange(idToken: string, verifier: string, source: string) {
+    if (!this.google.enabled) throw new GoogleAuthDisabled();
+    await this.challenges.checkRateLimit('exchange', source);
+    if (!isGoogleProof(verifier)) throw new InvalidGoogleToken();
     const claims = await this.google.verify(idToken);
-    return this.identities.withGoogleAccount(
+    const result = await this.identities.withGoogleAccount(
       claims,
       async (client, userId, status) => {
-        if (status !== 'enabled') return undefined;
+        if (status !== 'enabled') return null;
         const at = new Date();
         const session = await this.sessions.issueForLockedAccount(
           client,
@@ -46,7 +63,10 @@ export class AuthService {
           me: await this.ownProfile(client, userId, at),
         };
       },
+      (client) => this.challenges.consume(client, claims.nonce, verifier),
     );
+    if (result === undefined) throw new InvalidGoogleToken();
+    return result;
   }
 
   me(token: string) {

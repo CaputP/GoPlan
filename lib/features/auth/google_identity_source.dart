@@ -1,16 +1,29 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
+import '../../core/config/app_config.dart';
+
 abstract interface class GoogleIdentitySource {
+  static GoogleIdentitySource fromConfig(AppConfig config) {
+    if (kDebugMode &&
+        !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.android &&
+        config.allowsLocalGoogleOAuth) {
+      return AndroidGoogleIdentitySource(config.googleOAuthWebClientId!);
+    }
+    return const DisabledGoogleIdentitySource();
+  }
+
   bool get available;
 
   /// Supplies one Google ID token. Null denotes a user cancellation.
-  Future<String?> requestIdToken();
+  Future<String?> requestIdToken(String nonce);
 }
 
 class GoogleIdentityUnavailable implements Exception {
   const GoogleIdentityUnavailable();
 }
 
-/// Production has no path to request a Google ID token until replay controls
-/// are approved and verified. Only test composition supplies another source.
 class DisabledGoogleIdentitySource implements GoogleIdentitySource {
   const DisabledGoogleIdentitySource();
 
@@ -18,6 +31,34 @@ class DisabledGoogleIdentitySource implements GoogleIdentitySource {
   bool get available => false;
 
   @override
-  Future<String?> requestIdToken() async =>
+  Future<String?> requestIdToken(String nonce) async =>
       throw const GoogleIdentityUnavailable();
+}
+
+class AndroidGoogleIdentitySource implements GoogleIdentitySource {
+  const AndroidGoogleIdentitySource(this._webClientId);
+
+  static const _channel = MethodChannel('pe.goplan.app/google_identity');
+  final String _webClientId;
+
+  @override
+  bool get available => true;
+
+  @override
+  Future<String?> requestIdToken(String nonce) async {
+    try {
+      final token = await _channel.invokeMethod<String>('requestIdToken', {
+        'serverClientId': _webClientId,
+        'nonce': nonce,
+      });
+      if (token != null && token.isEmpty) {
+        throw const GoogleIdentityUnavailable();
+      }
+      return token;
+    } on PlatformException {
+      throw const GoogleIdentityUnavailable();
+    } on MissingPluginException {
+      throw const GoogleIdentityUnavailable();
+    }
+  }
 }

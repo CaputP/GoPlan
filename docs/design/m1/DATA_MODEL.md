@@ -1,7 +1,7 @@
 # GoPlan — Documento 04: Modelo de datos de identidad
 
 **Código:** GP-DAT-001 | **Versión:** 0.1 | **Fecha:** 2026-12-06\
-**Estado:** diseño físico propuesto para revisión; no aplicado a una base de datos.\
+**Estado:** GP-ID-002 aplica el subconjunto inicial de identidad. GP-ID-003 agrega los desafíos OAuth de §4.13. Las demás tablas y políticas conservan el estado de propuesta.\
 **Ámbito:** M1 — Identidad y verificación.\
 **Historias:** GP-REQ-001, GP-TECH-001, GP-DB-002 y GP-ID-001 (padre; desglose propuesto en SDD §10).\
 **Fuentes:** GP-SRS-001 v0.1, GP-SDD-001 v0.1 §§3–10, GP-DEC-010–015, ADR-0008 y ratificación expresa de ADR-0010/0011 en Dirección y Arquitectura. Línea base documental conocida: main `e7031ad7c3b8255906d428a87792e287f081536e`.
@@ -17,7 +17,8 @@ Convenciones: **A** = decisión expresamente aceptada; **D** = especificación d
 | ID | Decisión A | Alcance |
 |---|---|---|
 | ADR-0010 | node-pg-migrate, SQL versionado y permisos de migración separados de la API | Antes de tablas de producto; validar versión y compatibilidad en GP-DB-002; no ejecutar DDL al arrancar NestJS. |
-| ADR-0011 | Sesión opaca persistida en PostgreSQL, revocable, sin Redis; inactividad de 24 h y vida absoluta de 7 días | Sin contraseña GoPlan (GP-DEC-013 A); nueva autenticación al vencer. Ausencia de refresh propio: derivación D pendiente de ratificación según D06 §14, no aprobación independiente. |
+| ADR-0011 | Sesión opaca persistida en PostgreSQL, revocable, sin Redis; inactividad de 24 h y vida absoluta de 7 días | Sin contraseña GoPlan (GP-DEC-013). GP-DEC-023 ratifica nueva autenticación al vencer y ausencia de refresh propio. |
+| ADR-0012 | Desafíos OAuth de un solo uso y límites persistentes en PostgreSQL | GP-ID-003, GP-DEC-028–031. Las demás tablas de verificación mantienen el alcance del diseño original. |
 
 Las decisiones se ratificaron en la conversación; los archivos ADR definitivos y su registro en GitHub aún deben integrarse. Se deben comprobar los números contra el índice vigente antes de incorporarlos. El SDD 0.1 describía estas decisiones como propuestas; su estado deberá actualizarse sin reescribir la evidencia histórica.
 
@@ -231,6 +232,17 @@ Eventos de concesión/revocación de rol, suspensión, eliminación solicitada, 
 
 UNIQUE(verification_id,offset_days). Crear avisos al aprobar universidad; cancelar los obsoletos al sustituir/revocar. El vencimiento nunca depende de que el aviso se envíe. Transacción de selección/reserva y clave idempotente de proveedor si disponible; los reintentos de red no garantizan entrega exactamente una vez sin soporte externo. Canal y proveedor pendientes. No enviar PII ni evidencia en notificaciones; política de retry y recuperación de procesamiento en D05/D06.
 
+### 4.13 Desafíos de autenticación Google (ADR-0012 A)
+
+La migración de GP-ID-003 agrega dos tablas a `goplan_data`.
+
+| Tabla | Columnas y reglas |
+|---|---|
+| `google_auth_challenges` | `nonce_digest bytea` (PK, 32 bytes), `verifier_digest bytea` (32 bytes), `expires_at timestamptz`. Índice por vencimiento para limpieza. |
+| `google_auth_rate_windows` | PK `(operation, source_digest, window_start)`, operación `issue` o `exchange`, digest de origen de 32 bytes o `bytea` vacío para el contador global, instante de inicio de ventana y `attempts` entre 1 y 60. Índice por inicio de ventana para limpieza. |
+
+Solo se guardan digests SHA-256 del nonce y del verificador. El consumo elimina la fila si coinciden ambos digests y el desafío está vigente. PostgreSQL confirma esa eliminación en la misma transacción que los cambios de identidad y la sesión. Los contadores se reservan en una transacción propia para que un canje admitido por cuota cuente aunque después falle. Cada emisión elimina hasta 100 desafíos vencidos. Una reserva aceptada elimina hasta 100 ventanas anteriores al minuto previo. El migrador conserva DDL y `goplan_app` recibe los permisos de datos requeridos por el protocolo. [ADR-0012](../../adr/ADR-0012-proteccion-replay-oauth.md)
+
 ## 5. Índices e integridad
 
 | Tabla | Restricción/índice candidato | Propósito |
@@ -265,7 +277,7 @@ Usar FK RESTRICT/NO ACTION por defecto; no borrar histórico automáticamente. L
 
 | Operación | Cambios y controles |
 |---|---|
-| Alta con Google | Validar token fuera de transacción; resolver `sub`, crear cuenta/identidad en una sola transacción, reintentar conflicto de UNIQUE de manera acotada; emitir sesión solo tras persistencia exitosa. |
+| Alta con Google | Validar el token y su nonce firmado; eliminar el desafío vigente con el digest del verificador; resolver `sub` y persistir cuenta y sesión en la misma transacción. Un conflicto de identidad solo permite un reintento transaccional acotado. |
 | Editar perfil sensible | Bloquear cuenta, comprobar autorización y campos permitidos; reevaluar verificaciones afectadas y registrar eventos según política aprobada. |
 | Crear solicitud | Bloquear cuenta; verificar rol, perfil y tipo; respetar pendiente única; no modificar aprobación anterior vigente. |
 | Decisión manual | Bloquear cuentas solicitante/revisor en orden estable y fila de solicitud; revalidar rol y estado, no autoaprobación, comprobar edad o evidencia autorizada y coherencia con perfil; transición y auditoría juntas. |

@@ -2,7 +2,7 @@
 
 ## Identificador Android
 
-GoPlan usa `pe.goplan.app` como `applicationId` y `namespace` de Android. La actividad de entrada es `pe.goplan.app.MainActivity`. Usa el `applicationId` al registrar el cliente OAuth Android. [Configuración del ID de aplicación](https://developer.android.com/build/configure-app-module#set-application-id)
+GoPlan usa `pe.goplan.app` como `applicationId` y `namespace` de Android. El APK debug incluye la actividad `pe.goplan.app.DebugMainActivity` con el canal de Credential Manager. Las demás variantes usan `pe.goplan.app.MainActivity`. Usa el `applicationId` al registrar el cliente OAuth Android. [Configuración del ID de aplicación](https://developer.android.com/build/configure-app-module#set-application-id)
 
 La ficha pública exacta de `pe.goplan.app` devolvió HTTP 404, también para Perú. La consulta sin credenciales a la API de estado de registro devolvió HTTP 403. La ausencia de una ficha pública no confirma disponibilidad global, pues pueden existir registros sin ficha pública. La consulta autenticada de estado requiere un proyecto habilitado y una API key autorizada. [Ficha consultada en Google Play](https://play.google.com/store/apps/details?id=pe.goplan.app&hl=es&gl=PE) · [Android Developer ID Status API](https://developer.android.com/developer-verification/guides/check-registration-status)
 
@@ -44,43 +44,63 @@ if (-not (Test-Path backend/.env)) {
 }
 ```
 
-Edita `backend/.env` y sustituye los marcadores por los IDs del proyecto de desarrollo. Incluye el ID Android para autorizar al cliente Android cuando aparezca como `azp`. Si solo configuras el cliente Web, omite la línea del cliente Android.
+Edita `backend/.env` y sustituye los marcadores por ambos IDs del proyecto de desarrollo. Mantén `GOOGLE_OAUTH_ENABLED=false` hasta ejecutar QA-M1-071. Dirección debe facilitar por canal privado el `sub` de la cuenta Google autorizada. Para varias cuentas, escribe los `sub` exactos separados por comas. Mantén `CI` y `GITHUB_ACTIONS` ausentes del entorno local de esta prueba.
 
 ```dotenv
+NODE_ENV=development
+HOST=127.0.0.1
+PORT=3000
+GOOGLE_OAUTH_ENABLED=false
 GOOGLE_OAUTH_WEB_CLIENT_ID=<ID-del-cliente-Web-Dev>
 GOOGLE_OAUTH_ANDROID_CLIENT_ID=<ID-del-cliente-Android-Dev>
+GOOGLE_OAUTH_ALLOWED_SUBJECTS=<sub-autorizado-por-Dirección>
 ```
 
-`npm --prefix backend start` carga ese archivo. Compila antes con `npm --prefix backend run build` tras instalar desde el lockfile con `npm --prefix backend ci`. Para ejecutar Flutter en el emulador Android, usa el mismo ID Web. Selecciona el dispositivo con `flutter devices` y usa el puerto local del backend en el reenvío.
+`npm --prefix backend start` carga ese archivo. La API necesita las variables `DB_*` de la base aislada con todas las migraciones aprobadas para este incremento. Para Flutter, usa el mismo Client ID Web. El APK debe ser debug, el destino debe ser Android y la URL del backend debe apuntar al loopback. Producción, CI y las demás plataformas conservan Google deshabilitado.
 
 ```powershell
-$device = Read-Host 'ID del emulador Android'
-$webClientId = Read-Host 'ID del cliente Web Dev'
-adb -s $device reverse tcp:3000 tcp:3000
-flutter run -d $device --dart-define=APP_ENV=development --dart-define=API_BASE_URL=http://localhost:3000 "--dart-define=GOOGLE_OAUTH_WEB_CLIENT_ID=$webClientId"
+npm --prefix backend ci
+npm --prefix backend run build
+flutter pub get --enforce-lockfile
 ```
 
-La composición normal de NestJS responde `503 SERVICE_UNAVAILABLE` al intercambio de Google y Flutter mantiene indisponible el proveedor de identidad. Los Client ID preparan el formato de configuración. El intercambio sintético usa proveedores inyectados exclusivamente en pruebas. La etapa de OAuth real requiere aprobar y validar la protección contra reutilización de tokens.
+La configuración por defecto devuelve `503 GOOGLE_AUTH_DISABLED` en los dos POST de Google. Configurar solo los Client ID conserva ese comportamiento. El intercambio sintético usa verificadores inyectados exclusivamente en pruebas.
 
 ## Dependencias evaluadas
 
 | Paquete | Versión estable evaluada | Compatibilidad comprobada |
 | --- | --- | --- |
-| `google_sign_in` | 7.2.0, BSD-3-Clause | Flutter ≥ 3.29 y Dart ≥ 3.7. El paquete Android transitivo 7.2.20 exige Flutter ≥ 3.44, Dart ≥ 3.12, minSdk 24 y Java 17. Compatible con el SDK del repositorio. Su API actual requiere resolver el nonce por intento antes de incorporarlo al flujo real. |
+| `androidx.credentials:credentials` y `credentials-play-services-auth` | 1.6.0, Apache-2.0 | Requieren minSdk 23, compileSdk ≥35 y AGP ≥8.6. El proyecto usa minSdk 24, compileSdk 36, AGP 9.1 y Java 17. Dependencias exclusivas de debug. |
+| `com.google.android.libraries.identity.googleid:googleid` | 1.2.1, Google SDK License | minSdk 24 y Credential Manager 1.6.0. Dependencia exclusiva de debug. |
+| `crypto` | 3.0.8, BSD-3-Clause | Dart ≥3.4. Ya figuraba en el lockfile como dependencia transitiva. Se declara directamente para calcular SHA-256 en Flutter. |
 | `flutter_secure_storage` | 11.2.0, BSD-3-Clause | Flutter ≥ 3.19, Dart ≥ 3.8 y minSdk 24 según el artefacto Android publicado. GoPlan usa minSdk 24, compileSdk 36 y targetSdk 36. Versión fijada en `pubspec.lock`. |
-| `google-auth-library` | 11.4.0, Apache-2.0 | Node.js ≥ 22, compatible con el Node.js 24 del repositorio. Versión fijada en `backend/package-lock.json` para verificar la firma y los claims en pruebas sintéticas. |
+| `google-auth-library` | 11.4.0, Apache-2.0 | Node.js ≥ 22, compatible con Node.js 24. Versión fijada en `backend/package-lock.json` para verificar la firma y los claims. |
 
-Flutter guarda la sesión opaca en almacenamiento seguro. En Android, las reglas excluyen las preferencias compartidas del backup clásico, el backup en la nube y la transferencia entre dispositivos. [Paquete Google](https://pub.dev/packages/google_sign_in/versions/7.2.0) · [Configuración Gradle de la implementación Android](https://github.com/flutter/packages/blob/google_sign_in_android-v7.2.20/packages/google_sign_in/google_sign_in_android/android/build.gradle.kts) · [Almacenamiento seguro](https://pub.dev/packages/flutter_secure_storage/versions/11.2.0) · [Biblioteca de Google para Node.js](https://www.npmjs.com/package/google-auth-library/v/11.4.0) · [Reglas de respaldo de Android](https://developer.android.com/identity/data/autobackup)
+El puente estable `credentials-play-services-auth:1.6.0` declara transitivamente `play-services-identity-credentials:16.0.0-alpha08`. GoPlan adopta la versión que resuelve ese POM sin imponer otra versión de la dependencia interna. [POM oficial del puente](https://dl.google.com/android/maven2/androidx/credentials/credentials-play-services-auth/1.6.0/credentials-play-services-auth-1.6.0.pom)
 
-## Propuesta de protección contra replay para aprobación
+Flutter guarda la sesión opaca en almacenamiento seguro. En Android, las reglas excluyen las preferencias compartidas del backup clásico, el backup en la nube y la transferencia entre dispositivos. [Credential Manager](https://developer.android.com/jetpack/androidx/releases/credentials) · [Google Maven](https://dl.google.com/android/maven2/com/google/android/libraries/identity/googleid/googleid/maven-metadata.xml) · [crypto](https://pub.dev/packages/crypto/versions/3.0.8) · [Almacenamiento seguro](https://pub.dev/packages/flutter_secure_storage/versions/11.2.0) · [Biblioteca de Google para Node.js](https://www.npmjs.com/package/google-auth-library/v/11.4.0) · [Reglas de respaldo de Android](https://developer.android.com/identity/data/autobackup)
 
-`google_sign_in` 7.2.0 requiere inicializar su instancia una sola vez. Android 7.2.20 conserva el nonce recibido en esa inicialización y lo reutiliza en las solicitudes de Credential Manager. Credential Manager admite un nonce distinto por solicitud. El requisito de un nonce fresco por intento necesita una API compatible del plugin o un adaptador nativo aprobado. [Inicialización del SDK Flutter](https://pub.dev/documentation/google_sign_in/7.2.0/google_sign_in/GoogleSignIn/initialize.html) · [Implementación de Android](https://github.com/flutter/packages/blob/google_sign_in_android-v7.2.20/packages/google_sign_in/google_sign_in_android/lib/google_sign_in_android.dart) · [Nonce en Credential Manager](https://developer.android.com/identity/sign-in/credential-manager-siwg-implementation)
+## QA-M1-071 — Prueba controlada con Google real
 
-La propuesta agrega un endpoint de desafío `POST /v1/auth/google/challenge`, una tabla PostgreSQL de intentos efímeros y un verificador aleatorio generado y conservado por la app durante cada intento. El endpoint recibe el digest del verificador, aplica límites de emisión y devuelve un nonce de servidor impredecible con vigencia corta. La app pasa ese nonce a Credential Manager en la solicitud de Google. El intercambio propone extender el cuerpo de `POST /v1/auth/google` con el verificador para vincular el token firmado al intento original.
+1. Confirma los resultados de seguridad de QA-M1-021 y las regresiones de la rama. Usa una base local dedicada a QA con bootstrap y migraciones del repositorio aplicadas de forma explícita según la [guía de infraestructura](../../../infrastructure/README.md). Usa un emulador con Google Play Services actualizado o un dispositivo de prueba autorizado.
+2. Comprueba que el certificado del APK debug coincide con el cliente Android del proyecto Dev y que el Client ID Web coincide en el backend y en Flutter. Usa una cuenta con consentimiento cuyo `sub` haya aprobado Dirección. Mantén la API enlazada a `127.0.0.1`. Tras verificar estas precondiciones, cambia `GOOGLE_OAUTH_ENABLED=true` en el `.env` local e inicia la API.
 
-NestJS comprueba la firma y los claims, compara el nonce firmado con el desafío y verifica el digest del verificador de la app. En una transacción, consume el intento vigente una sola vez y resuelve la cuenta y la sesión. La tabla guarda digests y vencimientos sin contenido de los tokens. Se requiere limpieza de intentos expirados. Una respuesta perdida se recupera iniciando un intento nuevo. Los digests de tokens o los identificadores `jti` por sí solos solo permitirían detectar una reutilización después del primer intercambio y Google no garantiza `jti` como claim del flujo. [Validación de nonce en OpenID Connect](https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation) · [Contenido del ID token de Google](https://developers.google.com/identity/openid-connect/openid-connect#an-id-tokens-payload)
+   ```powershell
+   npm --prefix backend start
+   ```
 
-El endpoint, el cambio de cuerpo, la tabla y el adaptador son propuestas pendientes de aprobación. QA-M1-021 requiere casos de nonce ausente, incorrecto o vencido, dos intercambios simultáneos y recuperación tras perder la respuesta. La validación real de Credential Manager y de Google permanece en QA-M1-071 para un entorno autorizado y controlado.
+3. En otra terminal, selecciona el emulador por serie y comprueba que `adb devices -l` muestre `device`. Si aparece `unauthorized`, revisa `keystore_path` en `adb server-status`. Si el servidor usa la clave de otro perfil, vuelve a iniciarlo desde tu sesión de Windows con `ADB_VENDOR_KEYS` apuntando al archivo `.android/adbkey` existente de tu perfil. Comprueba primero que el reinicio no interrumpe otros dispositivos. Si Android solicita autorización USB, desbloquea el emulador y autoriza la clave del equipo. Configura el reenvío al loopback y ejecuta Flutter.
+
+   ```powershell
+   $device = Read-Host 'Serie de Android autorizada'
+   $webClientId = Read-Host 'ID del cliente Web Dev'
+   adb -s $device reverse tcp:3000 tcp:3000
+   flutter run --debug -d $device --dart-define=APP_ENV=development --dart-define=API_BASE_URL=http://localhost:3000 --dart-define=GOOGLE_OAUTH_ENABLED=true "--dart-define=GOOGLE_OAUTH_WEB_CLIENT_ID=$webClientId"
+   ```
+
+4. Cancela el selector de cuentas y confirma que Flutter vuelve al acceso sin sesión. Pulsa nuevamente y usa la cuenta permitida. Comprueba que se acepta la firma, emisor, audiencia, `sub` y nonce esperados y se valida `azp` cuando está presente. Si el token contiene `hd`, el acceso sigue sin conceder verificación universitaria. Comprueba el perfil propio, el restablecimiento tras cerrar y abrir la app y el logout. Comprueba un nuevo acceso tras el logout y la denegación de una cuenta de prueba fuera de la lista cuando Dirección haya autorizado usarla.
+5. Registra SHA de código, versión Android y de Play Services, variante y huellas públicas del APK, fecha y resultado por paso. Captura solo estados redactados y códigos HTTP. Mantén fuera de evidencias los tokens, verificadores, nonces, correos, `sub` y cuerpos HTTP completos.
+6. Detén la API, vuelve a `GOOGLE_OAUTH_ENABLED=false` y retira el reenvío con `adb -s $device reverse --remove tcp:3000`. Conserva la evidencia separada de CI. [ADR-0012](../../adr/ADR-0012-proteccion-replay-oauth.md)
 
 ## Firma según el canal de instalación
 

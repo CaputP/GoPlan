@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import '../../core/network/api_client.dart';
 
 final sessionTokenPattern = RegExp(r'^[A-Za-z0-9_-]{43}$');
+final _challengeNoncePattern = RegExp(r'^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$');
 
 class AuthUser {
   const AuthUser({required this.id, required this.loginEmail});
@@ -28,7 +29,8 @@ class AuthUser {
 typedef AuthExchange = ({String token, AuthUser user});
 
 abstract interface class AuthApi {
-  Future<AuthExchange> exchange(String googleIdToken);
+  Future<String> challenge(String verifierDigest);
+  Future<AuthExchange> exchange(String googleIdToken, String verifier);
   Future<AuthUser> me(String token);
   Future<void> logout(String token);
 }
@@ -40,11 +42,29 @@ class DioAuthApi implements AuthApi {
   final Uri _backend;
 
   @override
-  Future<AuthExchange> exchange(String googleIdToken) async {
+  Future<String> challenge(String verifierDigest) async {
+    final data = await _request(
+      'v1/auth/google/challenge',
+      method: 'POST',
+      data: {'verifierDigest': verifierDigest},
+      expectedStatus: 201,
+    );
+    if (data
+        case {'nonce': final String nonce, 'expiresAt': final String expiresAt}
+        when nonce.length == 43 &&
+            _challengeNoncePattern.hasMatch(nonce) &&
+            DateTime.tryParse(expiresAt)?.isUtc == true) {
+      return nonce;
+    }
+    throw const ApiException(ApiFailure.invalidResponse);
+  }
+
+  @override
+  Future<AuthExchange> exchange(String googleIdToken, String verifier) async {
     final data = await _request(
       'v1/auth/google',
       method: 'POST',
-      data: {'idToken': googleIdToken},
+      data: {'idToken': googleIdToken, 'verifier': verifier},
     );
     if (data
         case {
