@@ -1,0 +1,18 @@
+{
+  "checks": [
+    "12 categorías, campos obligatorios, alta de Plan público y creador fuera de cupos",
+    "Dos solicitudes pendientes no consumen cupos; solo una aceptación, sin sobrecupo, rechazo visible",
+    "Chat circunscrito a membresía aceptada; mensaje visible al creador; rechazo no habilita chat",
+    "Plan privado fuera de explorar; código no concede membresía; ubicación privada solo aceptados con autorización revocable",
+    "Cuenta pendiente: no crear, solicitar, código, chat ni identidades/ubicación exacta",
+    "Retiro de solicitud y nuevo intento (propuesta de interacción)",
+    "Explorar público integrado con mapa, vista previa, detalle y solicitud sin perder la escena",
+    "Viewport 320×640: sin desbordamiento horizontal y CTA visible",
+    "Viewport 390×844: sin desbordamiento horizontal y CTA visible",
+    "Viewport 480×900: sin desbordamiento horizontal y CTA visible",
+    "Sin errores JavaScript ni solicitudes HTTP(S) observadas"
+  ],
+  "count": 11,
+  "errors": [],
+  "externalRequests": []
+}

@@ -196,7 +196,7 @@ La base se recuperó en el mismo contenedor. NestJS y la app se mantuvieron en e
 
 La consolidación propone D03–D07 para G0 y registra los ADR-0010 y ADR-0011 ya ratificados por Dirección. D06 contiene 72 casos diseñados de M1 con estado `Not Run`. La matriz conserva `REF-01` a `REF-10` y `REQ-Q01` a `REQ-Q05`. Permanecen abiertos los detalles de diseño y operación y la especificación de M2 a M7. [Diseño de M1](design/m1/README.md) · [Matriz de decisiones](requirements/DECISION_MATRIX.md)
 
-**M0 y M1 siguen abiertos.** GP-TECH-001 conserva el trabajo de contratos y validación técnica. GP-ID-001 conserva sus dependencias de GP-REQ-001 y GP-TECH-001. G1 está cerrada tras la integración de GP-DB-002. G2 habilitó GP-ID-002 exclusivamente con datos sintéticos. GP-ID-003 está en `In Progress` con el protocolo de desafío y el adaptador Android debug. GP-ID-004–008 permanecen en `Backlog`. G3 depende de la validación sintética y G4 sigue bloqueada para operar con datos reales. [Puertas G0–G4](design/m1/IMPLEMENTATION_BACKLOG.md#4-puertas-de-aprobación) · [Decisiones vigentes](DECISIONS.md#ratificaciones-técnicas-de-m1)
+**M0 y M1 siguen abiertos.** GP-TECH-001 conserva el trabajo de contratos y validación técnica. GP-ID-001 conserva sus dependencias de GP-REQ-001 y GP-TECH-001. G1 está cerrada tras la integración de GP-DB-002. G2 habilitó GP-ID-002 exclusivamente con datos sintéticos. GP-ID-003 está en `Review` con QA-M1-071 completada en desarrollo controlado y la bienvenida V2 verificada localmente. GP-ID-004–008 permanecen en `Backlog`. G3 depende de la validación sintética y G4 sigue bloqueada para operar con datos reales. [Puertas G0–G4](design/m1/IMPLEMENTATION_BACKLOG.md#4-puertas-de-aprobación) · [Decisiones vigentes](DECISIONS.md#ratificaciones-técnicas-de-m1)
 
 ## GP-DB-002
 
@@ -306,7 +306,7 @@ Reproducción desde `backend/` con Docker Compose disponible: `npm run test:migr
 
 ## GP-ID-003
 
-**Estado: In Progress.** La rama `feature/GP-ID-003-google-auth` parte de `main` en `3bab97ec295eba04659a7f8d3a0a8c655930865d`. La preparación Android se verificó en `41e8f670a49724379adefcad22a02adf300f93f9`. Dirección técnica creó los clientes Android y Web de desarrollo y proporcionó los enunciados ratificados de GP-DEC-022 a GP-DEC-027. [Registro de decisiones](DECISIONS.md#ratificación-para-gp-id-003) · [Guía Android y OAuth](design/m1/ANDROID_OAUTH.md)
+**Estado: Review.** QA-M1-071 se completó en Android físico. La entrega de la bienvenida V2 está pendiente de revisión de Dirección e integración. La rama `feature/GP-ID-003-google-auth` parte de `main` en `3bab97ec295eba04659a7f8d3a0a8c655930865d`. La preparación Android se verificó en `41e8f670a49724379adefcad22a02adf300f93f9`. Dirección técnica creó los clientes Android y Web de desarrollo y proporcionó los enunciados ratificados de GP-DEC-022 a GP-DEC-027. [Registro de decisiones](DECISIONS.md#ratificación-para-gp-id-003) · [Guía Android y OAuth](design/m1/ANDROID_OAUTH.md)
 
 El APK debug incorpora `pe.goplan.app` y la actividad `pe.goplan.app.MainActivity`. La consulta pública en Google Play devolvió HTTP 404 y la API de registro sin credenciales devolvió HTTP 403. La disponibilidad global sigue sin confirmarse. [Ficha consultada](https://play.google.com/store/apps/details?id=pe.goplan.app&hl=es&gl=PE) · [API de estado de registro](https://developer.android.com/developer-verification/guides/check-registration-status)
 
@@ -345,7 +345,7 @@ El transporte de identidad en Web queda deshabilitado porque el adaptador XHR de
 | QA-M1-021 | Repeticiones sintéticas mantuvieron una cuenta y sesiones independientes. La verificación de nonce fresco y consumo único queda pendiente de la propuesta de replay. |
 | QA-M1-063, 065–067 | Cancelación, éxito sintético y timeout de intercambio sin repetición automática, respuestas `401`, `403`, `429` con `Retry-After` y `503`, restauración con consulta a API, cambio de usuario, ruta de cuenta protegida, separación de credenciales por backend y rechazo de redirecciones. |
 | QA-M1-070 | `npm ci --prefer-offline`, lint, tipos, formato, compilación y `npm test` **97/97**. `npm run test:database` **1/1** y `npm run test:migrations` **43/43** con PostgreSQL/PostGIS aislado. Flutter resolvió el lockfile con `flutter pub get --enforce-lockfile --offline`, comprobó el formato, analizó sin hallazgos y pasó **39/39** pruebas. El CI en GitHub queda pendiente del PR manual. |
-| QA-M1-071 | Pendiente de aprobación del protocolo de replay y prueba controlada con Google real. |
+| QA-M1-071 | Diferida en este incremento hasta la aprobación del protocolo de replay. [Resultado posterior en Android físico](#qa-m1-071-en-android-físico-y-corrección-de-la-navegación) |
 
 La primera ejecución ampliada detectó una solicitud de prueba sin la cabecera `Host` y alcanzó el límite de tiempo del conjunto en ese entorno. Se corrigió la solicitud y se ajustó el límite del conjunto a 420 s, dentro del límite de 8 min del paso de CI. Las comprobaciones de estado, identidad y migraciones anteriores se conservan.
 
@@ -373,7 +373,7 @@ Incremento del 13 de diciembre de 2026 sobre `153bd143484c661bf63c8a99842b8c1047
 | QA-M1-021 | **5/5 subcasos** en PostgreSQL real con datos sintéticos. Nonce ausente, incorrecto y vencido; verificador distinto; limpieza; dos intercambios simultáneos con una única sesión; repetición y nueva solicitud tras una respuesta perdida; rollback de desafío, cuenta y sesión; cuotas efectivas por socket y globales con `Retry-After`. Flutter verifica el nuevo desafío tras cancelar o perder la respuesta. |
 | QA-M1-063, 065–067 | Cancelación y éxito sintéticos, errores de red y reintento, restauración contra servidor, cambio de usuario, guardas de navegación y rechazo de credenciales y redirecciones ajenas a la API configurada. |
 | QA-M1-070 | Regresiones locales de lockfiles, backend, migraciones, Flutter y APK. Los workflows de GitHub se disparan por PR hacia `main` o por push a `main`. |
-| QA-M1-071 | Pendiente. La configuración del repositorio mantiene OAuth deshabilitado por defecto. El acceso Google real requiere una ejecución separada de desarrollo controlado. [Procedimiento y Client ID](design/m1/ANDROID_OAUTH.md#qa-m1-071--prueba-controlada-con-google-real) |
+| QA-M1-071 | Diferida en este incremento a una ejecución separada de desarrollo controlado. La configuración del repositorio mantiene OAuth deshabilitado por defecto. [Procedimiento y Client ID](design/m1/ANDROID_OAUTH.md#qa-m1-071--prueba-controlada-con-google-real) |
 
 La reevaluación de verificaciones vinculadas al correo y las operaciones protegidas de historias posteriores conservan su alcance diferido. El arranque del APK con OAuth deshabilitado y las pruebas Flutter con almacenamiento sintético cubren el alcance local. La restauración con una sesión obtenida por Credential Manager real pertenece a QA-M1-071.
 
@@ -386,7 +386,7 @@ Incremento sobre `8e6b675990f3486c9514ba826fbc2a370542d677`. El comprobador comp
 | `npm run lint`, `npm run typecheck`, `npm run format:check` y `npm test` desde `backend/` | Comprobaciones y compilación aprobadas. **104/104** pruebas. |
 | `npm run test:migrations` con PostgreSQL Compose aislado | **56/56** en la repetición. Los ocho casos nuevos incluyen `NOT NULL` ausente, `CHECK` con el mismo nombre y otra definición, `CHECK` sin validar, clave primaria ausente, clave primaria con columnas distintas y clave primaria diferible. Se verificaron ambos `503` sin consulta de certificados ni cambios de cuota, desafío, cuenta o sesión. Tras restaurar el esquema, volvió a funcionar el canje con el mismo desafío. |
 | Regresión de concurrencia QA-M1-020 | En la primera ejecución, los ocho casos nuevos pasaron y un caso previo recibió `503` en vez de `401`. La regresión de concurrencia y el resto de la suite pasaron al repetir, sin cambiar pruebas ni tiempos máximos. |
-| Procedimiento de obtención del `sub` para QA-M1-071 | Sintaxis de cinco bloques PowerShell y cinco escenarios HTTP en loopback con un verificador simulado. La respuesta válida mostró solo el `sub` sintético. También se comprobaron rechazos de origen/cuerpo, firma, nonce, cuenta y expiración. Google real queda pendiente. [Guía Windows](design/m1/ANDROID_OAUTH.md#qa-m1-071--prueba-controlada-con-google-real) |
+| Procedimiento de obtención del `sub` para QA-M1-071 | Sintaxis de cinco bloques PowerShell y cinco escenarios HTTP en loopback con un verificador simulado. La respuesta válida mostró solo el `sub` sintético. También se comprobaron rechazos de origen/cuerpo, firma, nonce, cuenta y expiración. [Guía Windows](design/m1/ANDROID_OAUTH.md#qa-m1-071--prueba-controlada-con-google-real) |
 
 ### Investigación de la inestabilidad de QA-M1-020
 
@@ -398,4 +398,63 @@ El pool de NestJS usa `statement_timeout=1000 ms`. El fixture original observa c
 
 Sobre `0bbc55a5f34a49e54309214ff92a57ab612b212e`, Compose alcanzó estado saludable en un proyecto nuevo enlazado a loopback. Se aprovisionaron los roles y se aplicaron las migraciones. ADB confirmó el arranque de `Small_Phone` con Android API 28 y Google Play Services 26.33.32. `gradlew :app:signingReport --offline --console=plain` confirmó las huellas públicas debug de la guía.
 
-**QA-M1-071 pendiente de intervención.** En la revisión del estado local, el contenedor seguía saludable y ADB seguía autorizado. El bootstrap todavía no había verificado el `sub`, y no había procesos escuchando en los puertos del bootstrap ni de NestJS. OAuth permanecía deshabilitado. Quedan por obtener el `sub` con el consentimiento del titular, introducir los Client ID en la sesión local, iniciar NestJS y el APK de QA, y comprobar cancelación, acceso real, restauración, logout y nuevo acceso. El cierre de la sesión de QA requiere verificar el logout final y retirar el reenvío ADB y el entorno de ejecución. [Procedimiento para Windows](design/m1/ANDROID_OAUTH.md#qa-m1-071--prueba-controlada-con-google-real)
+En esa etapa, el contenedor seguía saludable y ADB autorizado. El bootstrap todavía no había verificado el `sub` y OAuth permanecía deshabilitado. La activación en desarrollo se hizo después de completar la configuración local y obtener el consentimiento del titular. [Procedimiento para Windows](design/m1/ANDROID_OAUTH.md#qa-m1-071--prueba-controlada-con-google-real)
+
+### Resultado parcial de QA-M1-071 en el emulador
+
+El bootstrap verificó el `sub` con Google real en loopback. El APK debug de QA se compiló y el operador confirmó la coincidencia de la huella pública Android. NestJS respondió `200` en `/health` y `/ready` con PostgreSQL aislado. GoPlan inició en `Small_Phone`. **La cancelación pasó**: el servidor emitió el desafío y no se creó cuenta ni sesión.
+
+En el intento de acceso posterior, la aplicación volvió a la pantalla inicial y no se confirmó una sesión. El operador indicó que no había añadido su cuenta al emulador. El acceso real, la restauración, el logout y el nuevo acceso se comprobaron en el teléfono físico. Se detuvo el entorno del emulador, se retiró el reenvío ADB y se restauró el APK debug con OAuth deshabilitado.
+
+### QA-M1-071 en Android físico y corrección de la navegación
+
+La ejecución controlada se realizó el 13 de diciembre de 2026 (hora de Lima). En Android 13 (API 33), con Google Play Services 26.48.32, se instaló el APK debug `c8c1942ba54e79ed78704d9f1f48d5715a46329b9151045cbc6e0d07c17db18d` con la firma ya cotejada para QA. La API respondió `200` en `/health` y `/ready`. La cancelación emitió un desafío y dejó cero cuentas y sesiones. El canje real de Google consumió su desafío y creó una cuenta y una sesión en PostgreSQL aislado.
+
+Tras el canje, GoPlan seguía mostrando la pantalla de acceso. Al reabrir la app y entrar en **Mi cuenta** desde el inicio, se confirmó que la sesión estaba guardada. El reinicio de la prueba volvió a validar esa misma sesión contra el servidor. El operador realizó logout desde **Mi cuenta** y PostgreSQL confirmó la revocación sin haber emitido otra sesión. Estas comprobaciones se verificaron también con conteos de la base, pues el logout se produjo mientras la terminal esperaba la confirmación de restauración.
+
+La regresión de Flutter reprodujo el fallo al entrar por el botón **Mi cuenta**. La cuenta y el acceso pasan a navegar como rutas declarativas hijas de inicio, de forma que la actualización de autenticación abre el perfil y Atrás recupera inicio. Pasaron la regresión focal, `flutter analyze --no-pub` y **44/44** pruebas de `flutter test --no-pub`.
+
+**QA-M1-071 completada localmente en Android físico.** Se instaló el APK corregido `7f669e73637a19a0324a0e90112d08dba79a033deb491a0e25d7c04c018e762d`, con la misma firma debug y el mismo cliente Web Dev. En el nuevo acceso real, el operador confirmó que se abrió **Mi cuenta**. PostgreSQL registró una única cuenta, una identidad Google, una sesión anterior revocada y una sesión nueva activa. Tras el logout final, las dos sesiones quedaron revocadas y el conteo de sesiones activas quedó en cero. La cancelación, restauración y primer logout se verificaron en el APK inicial y el nuevo acceso con navegación corregida y el logout final en el APK corregido.
+
+Se apagaron NestJS y el contenedor dedicado, se retiró el reenvío ADB y se verificó la reinstalación del APK debug con OAuth deshabilitado. El puerto de QA dejó de responder. El registro local de cierre confirmó `PASS local_oauth_disabled_and_qa_stopped`. Se conservó el volumen PostgreSQL aislado. La evidencia contiene metadatos de los APK y resultados agregados.
+
+### Bienvenida V2 y validación del incremento visual
+
+Dirección aprobó visualmente los bloques A, B, C y D del paquete maestro v0.3 y la orientación Map-First para Explorar. La revisión visual del recorrido maestro integrado sigue pendiente. Este incremento aplica la bienvenida y el acceso con Google del bloque A. El perfil, las verificaciones y las pantallas sociales quedan para sus historias. Las reglas de finalización, moderación, cambios sensibles y retención necesitan decisiones de negocio. [Paquete maestro](design/v2/README_MAESTRO.md) · [Map-First](design/v2/MAP_FIRST_REVISION.md) · [Criterios UI](design/v2/UI_ACCEPTANCE_CRITERIA.md)
+
+Se reutilizó la evidencia de QA-M1-071 de los dos APK probados en el teléfono físico. La verificación de V2 usa pruebas de autenticación sintéticas y mantiene OAuth real deshabilitado en el emulador.
+
+El cálculo de contraste de los colores de bienvenida dio 18,18:1 en el título, 10,05:1 en la descripción, 8,19:1 en la nota de acceso y 7,47:1 en el texto secundario de la tarjeta. La etiqueta Google activa tiene 16,48:1 sobre blanco. Estas parejas superan el umbral de 4,5:1 de UX-A04. [Tokens y umbrales](design/v2/DESIGN_SYSTEM.md)
+
+| Comprobación local de V2 | Resultado observado |
+| --- | --- |
+| `flutter analyze --no-pub` con Flutter 3.47.2 y Dart 3.13.2 | Sin hallazgos. |
+| `flutter test --no-pub -r expanded` | **48/48**. Incluye 320 × 640, 390 × 844 y 480 × 900 dp con texto escalado a 1,3 y teclado simulado. Las pruebas de autenticación cubren carga y cancelación, restauración, logout, nuevo desafío en el siguiente acceso, respuestas `503` y `429` y navegación entre inicio, acceso y cuenta. |
+| `flutter build apk --debug` con la configuración visual de abajo | APK `pe.goplan.app` generado en 282,3 s, 240 110 609 bytes. SHA-256 `b5ae31427004f8e93aea2a670d1b220e6a340098c6549ca050a8d0cb85ead2f1`. |
+| Vista en el emulador `Small_Phone`, Android 9 (API 28) | `am start -W` alcanzó su tiempo de espera durante el primer arranque. El árbol de interfaz confirmó que la aplicación abrió y permitió pasar de **Mi cuenta** a la bienvenida. Se verificaron el isotipo completo, el lema, la tarjeta de requisitos y la acción Google. Con la API local apagada, GoPlan mostró el mensaje de red con reintento antes del selector de cuentas. Las capturas muestran la bienvenida y el estado de error. [320 × 640 dp](evidence/gp-id-003/bienvenida-320x640.png) · [390 × 844 dp](evidence/gp-id-003/bienvenida-390x844.png) · [480 × 900 dp](evidence/gp-id-003/bienvenida-480x900.png) · [Error de red](evidence/gp-id-003/bienvenida-390x844-error-red.png) |
+| `npm test` desde `backend/` con Node 24.18.0 | Compilación correcta y **104/104** pruebas unitarias y de integración HTTP. |
+| `npm run lint`, `npm run typecheck` y `npm run format:check` desde `backend/` | Comprobaciones correctas. |
+| `npm run test:migrations` desde `backend/` con Docker Engine 29.6.2 | **56/56** al primer intento en PostgreSQL/PostGIS aislado. Incluyó QA-M1-019, ambos órdenes de bloqueo de QA-M1-020 en el repositorio y en HTTP, QA-M1-021 y ocho casos negativos del esquema OAuth. Se retiraron el contenedor y la red del entorno sintético y se conservó su volumen. |
+
+Las dos variantes de QA-M1-020 pasaron en la regresión de V2. El registro del fallo histórico sigue siendo insuficiente para confirmar su causa exacta. [Investigación de QA-M1-020](#investigación-de-la-inestabilidad-de-qa-m1-020)
+
+Se generó el APK de revisión visual con un Client ID ficticio y un puerto local sin servicio. La configuración permite ver el botón activo. Un intento de acceso debe detenerse al solicitar el desafío, antes de invocar Credential Manager. El acceso Google real de QA-M1-071 pertenece a la ejecución anterior en el teléfono físico.
+
+```powershell
+flutter build apk --debug --dart-define=APP_ENV=development --dart-define=API_BASE_URL=http://localhost:43198 --dart-define=GOOGLE_OAUTH_ENABLED=true --dart-define=GOOGLE_OAUTH_WEB_CLIENT_ID=fixture-web.apps.googleusercontent.com
+```
+
+Desde la raíz, se instaló el APK en un emulador aislado mediante un servidor ADB local en el puerto `5039`. Las capturas son PNG nativos de 720 × 1280 px. Los tamaños de revisión corresponden al área lógica ajustada a 160 dpi. Tras `am start`, se entró por **Mi cuenta** antes de ejecutar `screencap`. Se repitió la captura con `320x640` y `480x900`. Al tocar **Continuar con Google** con la API apagada apareció el error de red que se capturó por separado.
+
+```powershell
+adb -P 5039 -s 127.0.0.1:5555 install -r build/app/outputs/flutter-apk/app-debug.apk
+adb -P 5039 -s 127.0.0.1:5555 shell wm density 160
+adb -P 5039 -s 127.0.0.1:5555 shell wm size 390x844
+adb -P 5039 -s 127.0.0.1:5555 shell am start -W -n pe.goplan.app/.DebugMainActivity
+adb -P 5039 -s 127.0.0.1:5555 shell screencap -p /data/local/tmp/goplan-v2-shot.png
+adb -P 5039 -s 127.0.0.1:5555 pull /data/local/tmp/goplan-v2-shot.png docs/evidence/gp-id-003/bienvenida-390x844.png
+```
+
+Al finalizar se ejecutaron `adb shell wm size reset` y `adb shell wm density reset` mediante el mismo servidor ADB. Se verificaron los valores originales de 720 × 1280 px y 320 dpi.
+
+La evidencia de GitHub Actions queda pendiente de un PR hacia `main` o un push a `main`, que son los eventos configurados para ambos workflows. [Flutter CI](../.github/workflows/flutter-ci.yml) · [Backend CI](../.github/workflows/backend-ci.yml)

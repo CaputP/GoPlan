@@ -115,6 +115,19 @@ La solicitud de la etapa 1 ordena adoptar `pe.goplan.app` como identificador And
 - El diseño de correo carece de outbox persistente. La recuperación duradera y las garantías de entrega requieren una decisión. Una cola administrativa solo permite revisar la operación con datos sintéticos mientras falten modalidad, titularidad, privilegios, retención y eliminación para evidencias reales. [Diseño de datos](design/m1/DATA_MODEL.md) · [Pendientes de D07](design/m1/IMPLEMENTATION_BACKLOG.md#6-contradicciones-y-decisiones-pendientes-de-consolidación)
 - D07 sitúa GP-ID-005 antes de GP-ID-006 y GP-ID-007, que aportan la revisión manual y la ejecución de avisos. Antes de autorizar GP-ID-005 debe acordarse qué casos pueden acreditarse con ese incremento. [Backlog de M1](design/m1/IMPLEMENTATION_BACKLOG.md#2-secuencia-y-dependencias)
 
+## UX/UI V2 y dirección Map-First
+
+Dirección ratificó la aprobación visual el 13 de diciembre de 2026. Se usaron los dos identificadores libres siguientes del registro. [Paquete maestro](design/v2/README_MAESTRO.md)
+
+| ID | Estado | Decisión |
+| --- | --- | --- |
+| GP-DEC-032 | Aprobada visualmente | Adoptar como referencia visual los bloques A (identidad y verificaciones), B (Explorar), C (Planes y participación) y D (cuenta y ajustes) del paquete UX/UI V2. Este incremento de GP-ID-003 aplica exclusivamente la bienvenida y el acceso Google del bloque A, con isotipo oficial, Inter y paleta V2. |
+| GP-DEC-033 | Aprobada como dirección de UX | Mantener el mapa como contexto persistente de Explorar. Presentar la selección en una tarjeta compacta y ampliar el detalle sobre el mismo mapa. Seleccionar un Plan conserva el contexto y requiere una acción explícita para iniciar una solicitud. La implementación corresponde a los hitos posteriores, con el adaptador Mapbox vigente. |
+
+- La aprobación cubre la presentación visual de los cuatro bloques. El prototipo integrado queda como referencia en revisión. El catálogo de 12 categorías y los filtros avanzados conservan su carácter de referencias para futuras historias. [Revisión Map-First](design/v2/MAP_FIRST_REVISION.md)
+- Los contratos vigentes siguen rigiendo los permisos y el modelo de datos. Las reglas aún abiertas de evidencias y foto, cambios sensibles, moderación, retención, finalización de Planes y efectos sobre membresías requieren decisiones específicas. [Matriz de decisiones](requirements/DECISION_MATRIX.md) · [Paquete maestro](design/v2/README_MAESTRO.md)
+- La bienvenida usa la G multicolor oficial y Google Sans Medium en el botón claro. El pie de demostración y su acción de reinicio pertenecen al HTML de referencia. En Flutter se conservan los estados y mensajes del controlador de autenticación y el acceso desde la ruta existente. [Criterios de aceptación V2](design/v2/UI_ACCEPTANCE_CRITERIA.md) · [Lineamientos de Google](https://developers.google.com/identity/branding-guidelines?hl=es-419)
+
 ## Control de cambios
 
 Prioridad de fuentes declarada por el paquete: decisiones explícitas del usuario y SRS vigente → ADR/contratos aprobados → repositorio y pruebas → Figma → tablero. Si falta una fuente, registrar la ausencia. El paquete original no contiene el SRS vigente; el SRS 0.1 aportado posteriormente conserva el estado de borrador y la aprobación específica de identidad descritos arriba.

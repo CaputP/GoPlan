@@ -30,12 +30,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/',
         builder: (context, state) => HomeScreen(
-          openAccount: () => context.push('/cuenta'),
+          openAccount: () => context.go('/cuenta'),
           openDiagnostics: diagnosticsEnabled
               ? () => context.push(diagnosticsPath)
               : null,
         ),
         routes: [
+          GoRoute(path: 'acceso', builder: (_, _) => const SignInScreen()),
+          GoRoute(path: 'cuenta', builder: (_, _) => const AccountScreen()),
           if (diagnosticsEnabled)
             GoRoute(
               path: 'diagnostico',
@@ -43,8 +45,6 @@ final routerProvider = Provider<GoRouter>((ref) {
             ),
         ],
       ),
-      GoRoute(path: '/acceso', builder: (_, _) => const SignInScreen()),
-      GoRoute(path: '/cuenta', builder: (_, _) => const AccountScreen()),
     ],
     errorBuilder: (context, state) => Scaffold(
       appBar: AppBar(title: const Text('Página no disponible')),

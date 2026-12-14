@@ -1,13 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' show SemanticsAction;
 
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:goplan/app/app_router.dart';
 import 'package:goplan/app/goplan_app.dart';
 import 'package:goplan/core/config/app_config.dart';
 import 'package:goplan/core/network/api_client.dart';
@@ -133,6 +134,15 @@ Future<AuthState> settled(ProviderContainer scope) async {
 }
 
 void main() {
+  setUpAll(() async {
+    await (FontLoader(
+      'Inter',
+    )..addFont(rootBundle.load('assets/fonts/Inter.ttf'))).load();
+    await (FontLoader(
+      'Google Sans',
+    )..addFont(rootBundle.load('assets/fonts/GoogleSans-Medium.ttf'))).load();
+  });
+
   test(
     '429 Retry-After gates manual sign-in without sending automatic POST',
     () async {
@@ -579,7 +589,7 @@ void main() {
   );
 
   testWidgets(
-    'protected route redirects to access and responds to sign-in and logout',
+    'account button preserves navigation through sign-in and logout',
     (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(390, 844);
@@ -592,19 +602,150 @@ void main() {
         UncontrolledProviderScope(container: scope, child: const GoPlanApp()),
       );
       await tester.pumpAndSettle();
-      scope.read(routerProvider).go('/cuenta');
+      await tester.tap(find.text('Mi cuenta'));
       await tester.pumpAndSettle();
       final login = find.text('Continuar con Google');
       expect(login, findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Base móvil'), findsOneWidget);
+
+      await tester.tap(find.text('Mi cuenta'));
+      await tester.pumpAndSettle();
       await tester.ensureVisible(login);
       await tester.tap(login);
       await tester.pumpAndSettle();
       expect(find.text(ada.loginEmail), findsOneWidget);
 
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Base móvil'), findsOneWidget);
+      await tester.tap(find.text('Mi cuenta'));
+      await tester.pumpAndSettle();
+      expect(find.text(ada.loginEmail), findsOneWidget);
+      expect(api.verifiers, hasLength(1));
+
       await tester.tap(find.text('Cerrar sesión'));
       await tester.pumpAndSettle();
       expect(find.text(ada.loginEmail), findsNothing);
       expect(login, findsOneWidget);
+
+      await tester.ensureVisible(login);
+      await tester.tap(login);
+      await tester.pumpAndSettle();
+      expect(find.text(ada.loginEmail), findsOneWidget);
+      expect(api.verifiers, hasLength(2));
+      expect(api.verifiers.first, isNot(api.verifiers.last));
+    },
+  );
+
+  for (final size in [
+    const Size(320, 640),
+    const Size(390, 844),
+    const Size(480, 900),
+  ]) {
+    testWidgets('welcome remains accessible at ${size.width} dp', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      tester.view.padding = const FakeViewPadding(top: 24, bottom: 24);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetPadding);
+      addTearDown(tester.view.resetViewInsets);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final api = SyntheticApi();
+      final scope = createScope(MemoryStorage(), api, SyntheticGoogle());
+      await tester.pumpWidget(
+        UncontrolledProviderScope(container: scope, child: const GoPlanApp()),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mi cuenta'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Encuentra a los que faltan. Haz el plan.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('18 años o más · Verificación requerida'),
+        findsOneWidget,
+      );
+      expect(find.text('Demostración local · datos ficticios'), findsNothing);
+      final action = find.widgetWithText(FilledButton, 'Continuar con Google');
+      expect(action.hitTestable(), findsOneWidget);
+      expect(tester.getSize(action).height, greaterThanOrEqualTo(52));
+      final buttonSemantics = find.bySemanticsLabel('Continuar con Google');
+      expect(buttonSemantics, findsOneWidget);
+      expect(
+        tester
+            .getSemantics(buttonSemantics)
+            .getSemanticsData()
+            .hasAction(SemanticsAction.tap),
+        isTrue,
+      );
+
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      tester.view.viewInsets = const FakeViewPadding(bottom: 240);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(action);
+      await tester.pumpAndSettle();
+      expect(action.hitTestable(), findsOneWidget);
+      expect(
+        tester.getRect(action).bottom,
+        lessThanOrEqualTo(size.height - 240),
+      );
+      expect(tester.takeException(), isNull);
+      expect(api.received, isEmpty);
+    });
+  }
+
+  testWidgets(
+    'welcome keeps cancellation, loading and request errors visible',
+    (tester) async {
+      final google = SyntheticGoogle()..idToken = null;
+      final storage = MemoryStorage();
+      final challenge = Completer<void>();
+      final api = SyntheticApi()..waitForChallenge = challenge;
+      final scope = createScope(storage, api, google);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(container: scope, child: const GoPlanApp()),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mi cuenta'));
+      await tester.pumpAndSettle();
+
+      final action = find.text('Continuar con Google');
+      await tester.ensureVisible(action);
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      final checking = find.widgetWithText(FilledButton, 'Comprobando sesión…');
+      expect(tester.widget<FilledButton>(checking).onPressed, isNull);
+      expect(action, findsNothing);
+      challenge.complete();
+      await tester.pumpAndSettle();
+      expect(action, findsOneWidget);
+      expect(api.received, ['challenge']);
+      expect(storage.current, isNull);
+
+      for (final (status, notice) in [
+        (503, AuthNotice.network),
+        (429, AuthNotice.rateLimited),
+      ]) {
+        api.challengeFailure = ApiException.fromResponse(
+          Response<Object?>(
+            requestOptions: RequestOptions(),
+            statusCode: status,
+          ),
+        );
+        await tester.ensureVisible(action);
+        await tester.tap(action);
+        await tester.pumpAndSettle();
+        expect(find.text(notice.message), findsOneWidget);
+        expect(storage.current, isNull);
+      }
+      expect(google.nonces, hasLength(1));
     },
   );
 }

@@ -1,0 +1,98 @@
+[
+  {
+    "key": "sports",
+    "label": "Deportes",
+    "color": "#4ADE80",
+    "iconKey": "sports",
+    "enabled": true,
+    "sortOrder": 1
+  },
+  {
+    "key": "gaming",
+    "label": "Gaming",
+    "color": "#22D3EE",
+    "iconKey": "gaming",
+    "enabled": true,
+    "sortOrder": 2
+  },
+  {
+    "key": "study",
+    "label": "Estudio",
+    "color": "#60A5FA",
+    "iconKey": "study",
+    "enabled": true,
+    "sortOrder": 3
+  },
+  {
+    "key": "social",
+    "label": "Social",
+    "color": "#F472B6",
+    "iconKey": "social",
+    "enabled": true,
+    "sortOrder": 4
+  },
+  {
+    "key": "gym",
+    "label": "Fitness",
+    "color": "#FB923C",
+    "iconKey": "gym",
+    "enabled": true,
+    "sortOrder": 5
+  },
+  {
+    "key": "billiards",
+    "label": "Billar",
+    "color": "#2DD4BF",
+    "iconKey": "billiards",
+    "enabled": true,
+    "sortOrder": 6
+  },
+  {
+    "key": "food",
+    "label": "Gastronomía",
+    "color": "#FBBF24",
+    "iconKey": "food",
+    "enabled": true,
+    "sortOrder": 7
+  },
+  {
+    "key": "culture",
+    "label": "Arte y cultura",
+    "color": "#C084FC",
+    "iconKey": "culture",
+    "enabled": true,
+    "sortOrder": 8
+  },
+  {
+    "key": "adventure",
+    "label": "Aventura",
+    "color": "#84CC16",
+    "iconKey": "adventure",
+    "enabled": true,
+    "sortOrder": 9
+  },
+  {
+    "key": "entertainment",
+    "label": "Entretenimiento",
+    "color": "#F87171",
+    "iconKey": "entertainment",
+    "enabled": true,
+    "sortOrder": 10
+  },
+  {
+    "key": "technology",
+    "label": "Tecnología",
+    "color": "#818CF8",
+    "iconKey": "technology",
+    "enabled": true,
+    "sortOrder": 11
+  },
+  {
+    "key": "other",
+    "label": "Otros",
+    "color": "#94A3B8",
+    "iconKey": "other",
+    "enabled": true,
+    "sortOrder": 12
+  }
+]
