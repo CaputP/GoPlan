@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <!-- Center the visible bounds of the official mark inside the Android splash mask. -->
+    <group
+        android:translateX="84.082"
+        android:translateY="73.571">
+        <path
+            android:fillColor="@color/goplan_isotype_gradient"
+            android:pathData="@string/goplan_isotype_path" />
+    </group>
+</vector>

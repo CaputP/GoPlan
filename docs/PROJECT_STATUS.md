@@ -306,7 +306,7 @@ Reproducción desde `backend/` con Docker Compose disponible: `npm run test:migr
 
 ## GP-ID-003
 
-**Estado: Review.** QA-M1-071 se completó en Android físico. La entrega de la bienvenida V2 está pendiente de revisión de Dirección e integración. La rama `feature/GP-ID-003-google-auth` parte de `main` en `3bab97ec295eba04659a7f8d3a0a8c655930865d`. La preparación Android se verificó en `41e8f670a49724379adefcad22a02adf300f93f9`. Dirección técnica creó los clientes Android y Web de desarrollo y proporcionó los enunciados ratificados de GP-DEC-022 a GP-DEC-027. [Registro de decisiones](DECISIONS.md#ratificación-para-gp-id-003) · [Guía Android y OAuth](design/m1/ANDROID_OAUTH.md)
+**Estado: Review.** QA-M1-071 se completó en Android físico. La bienvenida V2 y la identidad nativa de Android están pendientes de revisión de Dirección e integración. La rama `feature/GP-ID-003-google-auth` parte de `main` en `3bab97ec295eba04659a7f8d3a0a8c655930865d`. La preparación Android se verificó en `41e8f670a49724379adefcad22a02adf300f93f9`. Dirección técnica creó los clientes Android y Web de desarrollo y proporcionó los enunciados ratificados de GP-DEC-022 a GP-DEC-027. [Registro de decisiones](DECISIONS.md#ratificación-para-gp-id-003) · [Guía Android y OAuth](design/m1/ANDROID_OAUTH.md)
 
 El APK debug incorpora `pe.goplan.app` y la actividad `pe.goplan.app.MainActivity`. La consulta pública en Google Play devolvió HTTP 404 y la API de registro sin credenciales devolvió HTTP 403. La disponibilidad global sigue sin confirmarse. [Ficha consultada](https://play.google.com/store/apps/details?id=pe.goplan.app&hl=es&gl=PE) · [API de estado de registro](https://developer.android.com/developer-verification/guides/check-registration-status)
 
@@ -458,3 +458,11 @@ adb -P 5039 -s 127.0.0.1:5555 pull /data/local/tmp/goplan-v2-shot.png docs/evide
 Al finalizar se ejecutaron `adb shell wm size reset` y `adb shell wm density reset` mediante el mismo servidor ADB. Se verificaron los valores originales de 720 × 1280 px y 320 dpi.
 
 La evidencia de GitHub Actions queda pendiente de un PR hacia `main` o un push a `main`, que son los eventos configurados para ambos workflows. [Flutter CI](../.github/workflows/flutter-ci.yml) · [Backend CI](../.github/workflows/backend-ci.yml)
+
+### Identidad nativa de Android
+
+El isotipo oficial se usa en los iconos de lanzamiento de cinco densidades, en las variantes adaptativa y monocromática y en el splash sobre `#0B0D14`. `ic_stat_goplan` queda preparado para la futura historia de notificaciones. La inspección del APK confirmó **GoPlan**, `pe.goplan.app` y la firma debug esperada. Flutter pasó el análisis y **48/48 pruebas**, incluidas autenticación, restauración y logout. El APK debug se compiló correctamente. La evidencia física de QA-M1-071 sigue registrada en su ejecución original. [Recursos, comandos y evidencias](evidence/gp-id-003/android-native/README.md)
+
+En Android 15 se verificó el icono adaptativo tras instalar la aplicación, en el lanzador y en Recientes. El isotipo conservó sus proporciones y quedó completo y legible con la máscara circular. La secuencia de 30 fotogramas mostró la transición desde el splash sobre `#0B0D14` hasta la pantalla principal sin destello blanco ni logo de Flutter en las muestras. Android 9 mostró el splash heredado con el mismo isotipo y fondo, seguido de la pantalla principal de GoPlan. [Capturas de Android 15 y 9](evidence/gp-id-003/android-native/README.md)
+
+Dirección aprobó las 12 categorías iniciales de Planes y su gestión dinámica desde la base de datos mediante GP-DEC-034. Su implementación corresponde a una historia posterior. [Decisión GP-DEC-034](DECISIONS.md#categorías-iniciales-de-planes)
