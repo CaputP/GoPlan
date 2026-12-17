@@ -276,9 +276,9 @@ class _GoogleButton extends StatelessWidget {
             minimumSize: const Size.fromHeight(52),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             backgroundColor: Colors.white,
-        disabledBackgroundColor: Colors.white,
+            disabledBackgroundColor: Colors.white,
             foregroundColor: const Color(0xFF1F1F1F),
-        disabledForegroundColor: const Color(0xFF626662),
+            disabledForegroundColor: const Color(0xFF626662),
             shape: const StadiumBorder(),
             textStyle: const TextStyle(
               fontFamily: 'Google Sans',
