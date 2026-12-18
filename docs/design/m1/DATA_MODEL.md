@@ -93,7 +93,7 @@ No persistir ID tokens de Google, access tokens ni refresh tokens. El correo no 
 | bio | varchar(500) | NULL; longitud propuesta |
 | updated_at | timestamptz | NN |
 
-Seis campos obligatorios cuentan correo de google_identities, nombres/apellidos como un concepto de identidad, foto, universidad, carrera y fecha. El servidor calcula la completitud con una foto propia autorizada y una universidad habilitada y visible en el entorno. GP-DEC-035–039 aprueban foto Google o propia, edición previa a verificación, catálogo dinámico, carrera como texto y privacidad del perfil. La foto se guarda en la tabla privada de §4.14. Vista propia incluye correo y fecha. Nombre, fotografía, universidad y carrera se muestran en contextos autorizados. Los cambios sensibles requieren reevaluación de las verificaciones correspondientes en GP-ID-005/006. [ADR-0013](../../adr/ADR-0013-fotografias-privadas-perfil.md)
+Seis campos obligatorios cuentan correo de google_identities, nombres/apellidos como un concepto de identidad, foto, universidad, carrera y fecha. El servidor calcula la completitud con una foto propia autorizada y una universidad habilitada y visible en el entorno. GP-DEC-035–039 aprueban foto Google o propia, edición previa a verificación, catálogo dinámico, carrera como texto y privacidad del perfil. Los campos de nombres nulos se pueden prellenar individualmente a partir de los atributos Google firmados y validados conforme al límite del perfil. El prellenado usa la transacción de identidad y conserva los datos persistidos por el titular. La foto se guarda en la tabla privada de §4.14. Vista propia incluye correo y fecha. Nombre, fotografía, universidad y carrera se muestran en contextos autorizados. Los cambios sensibles requieren reevaluación de las verificaciones correspondientes en GP-ID-005/006. [ADR-0013](../../adr/ADR-0013-fotografias-privadas-perfil.md)
 
 ### 4.4 universities — catálogo
 
@@ -244,7 +244,7 @@ La migración de GP-ID-003 agrega dos tablas a `goplan_data`.
 
 Solo se guardan digests SHA-256 del nonce y del verificador. El consumo elimina la fila si coinciden ambos digests y el desafío está vigente. PostgreSQL confirma esa eliminación en la misma transacción que los cambios de identidad y la sesión. Los contadores se reservan en una transacción propia para que un canje admitido por cuota cuente aunque después falle. Cada emisión elimina hasta 100 desafíos vencidos. Una reserva aceptada elimina hasta 100 ventanas anteriores al minuto previo. El migrador conserva DDL y `goplan_app` recibe los permisos de datos requeridos por el protocolo. [ADR-0012](../../adr/ADR-0012-proteccion-replay-oauth.md)
 
-### 4.14 Fotografías de perfil (ADR-0013 propuesto)
+### 4.14 Fotografías de perfil (ADR-0013 aceptado para el MVP)
 
 La migración de GP-ID-004 amplía el esquema mediante `google_identities.google_photo_url text` (candidato privado de atributo firmado, ≤1024 caracteres), la marca sintética de universidades y la tabla `goplan_data.profile_photos`.
 
@@ -256,7 +256,7 @@ La migración de GP-ID-004 amplía el esquema mediante `google_identities.google
 | source | text, NN, CHECK google o custom. |
 | updated_at | timestamptz, NN. |
 
-El candidato Google se obtiene únicamente de claims previamente validados. La foto propia o importada se normaliza fuera de los bloqueos de la base y se guarda tras comprobar sesión y titularidad. La sustitución y la actualización de `profiles.photo_ref` se ejecutan en la misma transacción. `goplan_app` recibe SELECT y permisos de inserción y actualización limitados a las columnas requeridas. La gestión de DDL corresponde al migrador. El índice de catálogo por `(name, id)` con collation C para filas habilitadas soporta la paginación estable. [Propuesta ADR-0013](../../adr/ADR-0013-fotografias-privadas-perfil.md)
+El candidato Google se obtiene únicamente de claims previamente validados. La foto propia o importada se normaliza fuera de los bloqueos de la base y se guarda tras comprobar sesión y titularidad. La sustitución y la actualización de `profiles.photo_ref` se ejecutan en la misma transacción. `goplan_app` recibe SELECT y permisos de inserción y actualización limitados a las columnas requeridas. La gestión de DDL corresponde al migrador. El índice de catálogo por `(name, id)` con collation C para filas habilitadas soporta la paginación estable. [ADR-0013](../../adr/ADR-0013-fotografias-privadas-perfil.md)
 
 ## 5. Índices e integridad
 

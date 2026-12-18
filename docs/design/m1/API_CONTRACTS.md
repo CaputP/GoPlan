@@ -1,7 +1,7 @@
 # GoPlan — Documento 05: Contratos API REST de identidad
 
 **Código:** GP-API-CONTRACT-001 | **Versión:** 0.1 | **Fecha:** 2026-12-06\
-**Estado:** GP-DEC-027 ratifica los tres endpoints iniciales y GP-DEC-029 añade el desafío de GP-ID-003. GP-DEC-035–039 aprueban el alcance de perfil de GP-ID-004. El contrato de fotografías se propone en ADR-0013 y se implementa en este incremento para revisión. Las rutas de historias posteriores conservan su estado de propuesta.\
+**Estado:** GP-DEC-027 ratifica los tres endpoints iniciales y GP-DEC-029 añade el desafío de GP-ID-003. GP-DEC-035–039 aprueban el alcance de perfil de GP-ID-004. Dirección acepta el contrato de fotografías de ADR-0013 para el MVP. Las rutas de historias posteriores conservan su estado de propuesta.\
 **Ámbito:** M1 — Identidad y verificación.\
 **Historias:** GP-REQ-001, GP-TECH-001, GP-ID-001 y desglose candidato GP-ID-002–008.\
 **Fuentes:** [GP-SRS-001 v0.1](../../requirements/SRS.md) (PR #10, `e7031ad7c3b8255906d428a87792e287f081536e`), [GP-SDD-001 v0.1](SDD.md), [GP-DAT-001 v0.1](DATA_MODEL.md), GP-DEC-010–015 y ADR-0008. Esta consolidación registra [ADR-0010](../../adr/ADR-0010-migraciones-formales.md) y [ADR-0011](../../adr/ADR-0011-sesiones-opacas.md) con el alcance ratificado en Dirección.
@@ -128,6 +128,8 @@ Respuesta 200 tanto al crear como al recuperar cuenta:
 
 El ID token debe tener firma, emisor, audiencia, expiración y `sub` válidos. El servidor valida `azp` cuando procede y los atributos de correo necesarios para el perfil. Solo el nonce del payload firmado identifica el desafío. Un token inválido, nonce ausente o incorrecto, desafío vencido o consumido, o verificador distinto devuelve `401 GOOGLE_TOKEN_INVALID`. El consumo del desafío válido, la resolución de la identidad `(google, sub)` y la emisión de sesión forman una transacción. Una dependencia necesaria inaccesible devuelve `503`. El correo se usa para el perfil y no identifica la cuenta.
 
+Los atributos opcionales `given_name` y `family_name` del ID token firmado se normalizan y validan con las mismas restricciones de nombres del PATCH de perfil. Se omiten los valores ausentes o inválidos. El servidor prellena exclusivamente los campos nulos de `profiles` en la transacción de identidad y sesión; los nombres ya persistidos por el titular conservan su prioridad. `MeDto` devuelve los nombres efectivos para que Flutter los muestre en el registro. El prellenado no concede permisos ni verifica la identidad universitaria o la edad.
+
 GP-DEC-026 impide emitir sesiones para una cuenta suspendida, en eliminación o eliminada durante este incremento. El intercambio devuelve `409 ACCOUNT_UNAVAILABLE` sin detallar el estado. El soporte restringido y su DTO conservan su estado de propuesta.
 
 Token aleatorio >=256 bits generado criptográficamente; almacenar digest SHA-256 único, nunca token en claro. No persistir tokens Google. Vence al llegar a 24 h desde última actividad exitosa o 168 h desde emisión, lo que ocurra primero, o por revocación. En cada operación protegida comprobar ambas condiciones antes de actualizar `last_seen_at`; no resucitar sesión vencida. La vida absoluta no se amplía. GP-DEC-023 ratifica la nueva autenticación al vencimiento sin refresh token propio. Los timestamps del servidor son autoridad. Los adaptadores sintéticos existen solo en la composición de pruebas. GP-DEC-031 restringe OAuth real al desarrollo controlado después de superar las pruebas de seguridad. Tras una respuesta ambigua, el siguiente intento manual empieza con otro desafío.
@@ -180,7 +182,7 @@ Bearer normal, cuenta habilitada incluso con perfil incompleto. Query `limit` y 
 
 Solo universidades habilitadas y visibles en el entorno, orden estable por nombre (collation C) e ID. El servidor valida un cursor opaco y los límites 1–50, con 20 por defecto. Un cursor inválido devuelve 400 `INVALID_CURSOR`. La respuesta contiene exclusivamente ID y nombre. Las filas sintéticas están disponibles en desarrollo y pruebas. Las universidades reales requieren validación para incorporarse al catálogo. La escritura administrativa corresponde a una historia posterior.
 
-### 6.4 Fotografía privada del perfil (ADR-0013 propuesto)
+### 6.4 Fotografía privada del perfil (ADR-0013 aceptado para el MVP)
 
 | Operación | Contrato |
 | --- | --- |

@@ -1,6 +1,7 @@
 import { OAuth2Client } from 'google-auth-library';
 import type { Certificates } from 'google-auth-library';
 import type { GoogleIdentityClaims } from '../identity/identity.repository';
+import { validGoogleProfileName } from '../identity/profile-validation';
 import { isGoogleProof } from './google-proof';
 import { validGooglePhotoUrl } from './profile-photo';
 
@@ -156,6 +157,8 @@ export class GoogleIdTokenVerifier implements GoogleTokenVerifier {
         throw new InvalidGoogleToken();
 
       const photoUrl = validGooglePhotoUrl(payload.picture);
+      const givenNames = validGoogleProfileName(payload.given_name);
+      const familyNames = validGoogleProfileName(payload.family_name);
       return {
         nonce: payload.nonce,
         subject: payload.sub,
@@ -163,6 +166,8 @@ export class GoogleIdTokenVerifier implements GoogleTokenVerifier {
         emailVerified: true,
         hostedDomain: typeof payload.hd === 'string' ? payload.hd : undefined,
         ...(photoUrl ? { photoUrl } : {}),
+        ...(givenNames ? { givenNames } : {}),
+        ...(familyNames ? { familyNames } : {}),
       };
     } catch {
       throw new InvalidGoogleToken();

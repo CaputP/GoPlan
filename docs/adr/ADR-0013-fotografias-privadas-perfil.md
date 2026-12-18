@@ -1,6 +1,6 @@
 # ADR-0013 — Fotografías privadas del perfil
 
-- Estado: Propuesto para revisión técnica de GP-ID-004. La implementación con datos sintéticos está autorizada por Dirección.
+- Estado: Aceptado por Dirección para el MVP. La validación física de GP-ID-004 se realiza en desarrollo controlado y con fotografías de prueba autorizadas.
 - Decisiones aplicables: GP-DEC-035 a GP-DEC-039. [Registro](../DECISIONS.md)
 - Relacionados: [ADR-0003](ADR-0003-postgresql-postgis.md), [ADR-0010](ADR-0010-migraciones-formales.md), [ADR-0011](ADR-0011-sesiones-opacas.md) y [ADR-0012](ADR-0012-proteccion-replay-oauth.md).
 
@@ -8,9 +8,9 @@
 
 El perfil necesita una foto de Google validada por el servidor o una foto propia. Debe conservarse la elección del titular y limitar el acceso a contextos autorizados. Los campos de verificación y su reevaluación corresponden a GP-ID-005 y GP-ID-006.
 
-Se evaluaron el almacenamiento de objetos privado, el sistema de archivos local y una fila privada en PostgreSQL. Los objetos requieren aprovisionamiento, configuración de accesos, reconciliación de escrituras y borrado. Los archivos locales requieren almacenamiento compartido y recuperación coordinada. Una sola foto pequeña por cuenta permite aprovechar las transacciones y el respaldo de PostgreSQL en M1. Se propone una tabla separada de `profiles` con `bytea`, referencia opaca versionada y propiedad por usuario.
+Se evaluaron el almacenamiento de objetos privado, el sistema de archivos local y una fila privada en PostgreSQL. Los objetos requieren aprovisionamiento, configuración de accesos, reconciliación de escrituras y borrado. Los archivos locales requieren almacenamiento compartido y recuperación coordinada. Una sola foto pequeña por cuenta permite aprovechar las transacciones y el respaldo de PostgreSQL en M1. Dirección acepta una tabla separada de `profiles` con `bytea`, referencia opaca versionada y propiedad por usuario para el MVP.
 
-## Contrato propuesto para GP-ID-004
+## Contrato aceptado para GP-ID-004
 
 - `PUT /v1/me/profile/photo` recibe bytes de JPEG, PNG o WebP mediante el Content-Type correspondiente, hasta 3 MiB. La API valida, normaliza y guarda la foto propia.
 - `POST /v1/me/profile/photo/google` recibe una solicitud sin cuerpo. La API utiliza un candidato extraído del atributo `picture` de un ID token Google firmado y validado previamente. Se admite HTTPS con origen exacto `lh3.googleusercontent.com`, sin credenciales ni redirecciones. La consulta saliente tiene un límite de tiempo de 5 s y un límite de bytes durante la lectura. El candidato se mantiene privado. La ausencia o invalidez del atributo permite completar el login y deja disponible la elección de foto propia.

@@ -14,6 +14,11 @@ const {
   GoogleIdTokenVerifier,
   InvalidGoogleToken,
 } = require('../../dist/auth/google-token-verifier.js');
+const {
+  parseProfileChanges,
+  ProfileValidationError,
+  validGoogleProfileName,
+} = require('../../dist/identity/profile-validation.js');
 
 const googlePicture =
   'https://lh3.googleusercontent.com/a/synthetic-photo=s96-c';
@@ -288,7 +293,48 @@ test('Google import transport failures do not expose provider URLs or diagnostic
   });
 });
 
-test('only a signed and admissible profile picture becomes a Google claim without weakening authentication', async () => {
+test('Google profile names use the same normalization and limits as explicit profile edits', () => {
+  for (const [value, expected] of [
+    ['  Ána María  ', 'Ána María'],
+    ['Ñahui de la Cruz', 'Ñahui de la Cruz'],
+    ['𐐀'.repeat(120), '𐐀'.repeat(120)],
+    ['X'.repeat(120), 'X'.repeat(120)],
+  ]) {
+    assert.equal(validGoogleProfileName(value), expected);
+    assert.deepEqual(parseProfileChanges({ givenNames: value }), {
+      givenNames: expected,
+    });
+    assert.deepEqual(parseProfileChanges({ familyNames: value }), {
+      familyNames: expected,
+    });
+  }
+  for (const value of [
+    undefined,
+    null,
+    '',
+    '  ',
+    42,
+    [],
+    { name: 'Synthetic' },
+    'X'.repeat(121),
+    '𐐀'.repeat(121),
+    'Name\nPart',
+    'Name\u0000Part',
+    'Name\ud800Part',
+  ]) {
+    assert.equal(validGoogleProfileName(value), undefined);
+    assert.throws(
+      () => parseProfileChanges({ givenNames: value }),
+      ProfileValidationError,
+    );
+    assert.throws(
+      () => parseProfileChanges({ familyNames: value }),
+      ProfileValidationError,
+    );
+  }
+});
+
+test('only signed and admissible profile attributes become Google claims without weakening authentication', async () => {
   const keys = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const audience = 'synthetic-web.apps.googleusercontent.com';
   const now = Math.floor(Date.now() / 1000);
@@ -336,6 +382,21 @@ test('only a signed and admissible profile picture becomes a Google claim withou
       .photoUrl,
     undefined,
   );
+  const named = await verifier.verify(
+    token({ given_name: '  Ána María  ', family_name: 'Ñahui de la Cruz' }),
+  );
+  assert.equal(named.givenNames, 'Ána María');
+  assert.equal(named.familyNames, 'Ñahui de la Cruz');
+  const partial = await verifier.verify(
+    token({ given_name: 'X'.repeat(121), family_name: 'Sintético' }),
+  );
+  assert.equal(partial.givenNames, undefined);
+  assert.equal(partial.familyNames, 'Sintético');
+  const absent = await verifier.verify(
+    token({ name: 'Synthetic display name' }),
+  );
+  assert.equal(absent.givenNames, undefined);
+  assert.equal(absent.familyNames, undefined);
   await assert.rejects(
     verifier.verify(token({ picture: googlePicture, nonce: 'bad' })),
     InvalidGoogleToken,
@@ -375,4 +436,21 @@ test('only a signed and admissible profile picture becomes a Google claim withou
     signature,
   ].join('.');
   await assert.rejects(verifier.verify(forged), InvalidGoogleToken);
+  const [namedHeader, namedPayload, namedSignature] = token({
+    given_name: 'Nombre sintético',
+  }).split('.');
+  const forgedName = JSON.parse(
+    Buffer.from(namedPayload, 'base64url').toString('utf8'),
+  );
+  forgedName.given_name = 'Nombre alterado';
+  await assert.rejects(
+    verifier.verify(
+      [
+        namedHeader,
+        Buffer.from(JSON.stringify(forgedName)).toString('base64url'),
+        namedSignature,
+      ].join('.'),
+    ),
+    InvalidGoogleToken,
+  );
 });

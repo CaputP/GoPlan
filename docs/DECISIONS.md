@@ -162,7 +162,7 @@ Dirección aprobó las siguientes decisiones de perfil y catálogo al autorizar 
 | GP-DEC-038 | Aprobada | Carrera como texto validado por servidor. |
 | GP-DEC-039 | Aprobada | Nombre, fotografía, universidad y carrera visibles en contextos autorizados. Correo y fecha de nacimiento privados. |
 
-La estrategia de almacenamiento, normalización y recuperación de fotografías se propone para revisión técnica en [ADR-0013](adr/ADR-0013-fotografias-privadas-perfil.md). El alcance de GP-ID-004 incluye al titular y al catálogo. Las verificaciones y la presentación a terceros requieren sus contratos y autorizaciones correspondientes.
+Dirección acepta para el MVP la estrategia de almacenamiento privado, normalización y recuperación de fotografías definida en [ADR-0013](adr/ADR-0013-fotografias-privadas-perfil.md). Autoriza el prellenado de nombres y apellidos a partir de atributos validados de Google cuando estén disponibles, con prioridad para los datos previamente editados por el titular. El alcance de GP-ID-004 incluye al titular y al catálogo. Las verificaciones y la presentación a terceros requieren sus contratos y autorizaciones correspondientes.
 
 ## Control de cambios
 

@@ -75,11 +75,11 @@ G2 habilita exclusivamente este incremento con datos sintéticos. Las decisiones
 
 **Objetivo:** completar los seis campos obligatorios y consultar universidades elegibles. **Prioridad:** alta. **Responsable:** Codex / revisión Dirección. **Esfuerzo:** M.
 
-**Alcance:** GET /v1/me, PATCH /v1/me/profile, GET /v1/universities y los recursos privados de fotografía de D05 §6.4. Validaciones D05, catálogo sintético controlado, persistencia en PostgreSQL y pantallas A02/A03/D01/D02 de UX/UI V2. GP-DEC-035–039 ratifican las reglas de perfil. ADR-0013 propone el almacenamiento privado para revisión técnica.
+**Alcance:** GET /v1/me, PATCH /v1/me/profile, GET /v1/universities y los recursos privados de fotografía de D05 §6.4. Validaciones D05, catálogo sintético controlado, persistencia en PostgreSQL y pantallas A02/A03/D01/D02 de UX/UI V2. GP-DEC-035–039 ratifican las reglas de perfil. Dirección acepta ADR-0013 para el MVP y el prellenado de nombres y apellidos mediante atributos Google validados, conservando los datos editados.
 
 **Aceptación:** nombre, correo, foto, universidad, carrera y nacimiento requeridos. Semestre y bio opcionales. Correo de acceso de solo lectura, catálogo habilitado y paginación estable, validaciones y rechazo de campos administrativos. DTO privado del titular, completitud calculada en servidor y registro parcial que puede continuarse tras errores y restauración. Fotografía propia o de Google validada, normalizada, privada y persistente; comprobar titularidad, tamaño, formato y ausencia de foto. La edición previa a verificaciones es libre según GP-DEC-036. Las operaciones transaccionales de reevaluación de verificaciones afectadas se integran en GP-ID-005/006. Las dos verificaciones son independientes y la elegibilidad social se mantiene denegada.
 
-**Pruebas:** 022–029, 064, 070; QA-M1-027/029 se completan en verificaciones. **Trazabilidad:** RF-ID-003–005/011, RNF-ID-002/004. **Bloqueo de operación real:** catálogo y dominios oficiales, revisión técnica de ADR-0013, política de retención, reevaluación posterior de cambios sensibles y visibilidad a terceros.
+**Pruebas:** 022–029, 064, 070 y regresión controlada QA-M1-071; QA-M1-027/029 se completan en verificaciones. **Trazabilidad:** RF-ID-003–005/011, RNF-ID-002/004. **Bloqueo de operación real:** catálogo y dominios oficiales, política de retención, reevaluación posterior de cambios sensibles y visibilidad a terceros.
 
 ### GP-ID-005 — Verificación universitaria híbrida
 

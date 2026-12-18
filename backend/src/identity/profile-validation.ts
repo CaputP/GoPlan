@@ -40,16 +40,26 @@ function isUuid(value: unknown): value is string {
   return typeof value === 'string' && uuidPattern.test(value);
 }
 
+const profileNameLimit = 120;
+
+function normalizedText(value: unknown, limit: number): string | undefined {
+  if (typeof value !== 'string' || /[\p{Cc}\p{Cs}]/u.test(value))
+    return undefined;
+  const text = value.trim();
+  return text && [...text].length <= limit ? text : undefined;
+}
+
+export function validGoogleProfileName(value: unknown): string | undefined {
+  return normalizedText(value, profileNameLimit);
+}
+
 function textField(
   value: unknown,
   limit: number,
   field: keyof ProfileChanges,
 ): string {
-  if (typeof value !== 'string' || /[\p{Cc}\p{Cs}]/u.test(value))
-    throw new ProfileValidationError(field);
-  const text = value.trim();
-  if (!text || [...text].length > limit)
-    throw new ProfileValidationError(field);
+  const text = normalizedText(value, limit);
+  if (text === undefined) throw new ProfileValidationError(field);
   return text;
 }
 
@@ -114,7 +124,7 @@ export function parseProfileChanges(body: unknown): ProfileChanges {
     switch (key) {
       case 'givenNames':
       case 'familyNames':
-        changes[key] = textField(value, 120, key);
+        changes[key] = textField(value, profileNameLimit, key);
         break;
       case 'career':
         changes.career = textField(value, 160, key);

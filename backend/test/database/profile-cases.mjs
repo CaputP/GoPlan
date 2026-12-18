@@ -96,6 +96,74 @@ export async function testProfileCases(
   };
 
   await t.test(
+    'QA-M1-009 and 022 Google names prefill only missing valid fields',
+    async () => {
+      const absent = await exchange('profile-invalid-names', {
+        name: 'Display name fixture',
+        given_name: 'X'.repeat(121),
+        family_name: ['Malformed fixture'],
+      });
+      assert.equal(absent.me.profile.givenNames, null);
+      assert.equal(absent.me.profile.familyNames, null);
+      assert.equal(await profileRow(absent.me.id), undefined);
+      const initial = await exchange('profile-prefill-partial', {
+        given_name: '  Ána María  ',
+      });
+      assert.equal(initial.me.profile.givenNames, 'Ána María');
+      assert.equal(initial.me.profile.familyNames, null);
+      assert.equal(initial.me.profileComplete, false);
+      assert.equal(initial.me.capabilities.socialEligible, false);
+      const stored = await profileRow(initial.me.id);
+      assert.equal(stored.given_names, 'Ána María');
+      assert.equal(stored.family_names, null);
+      const next = await exchange('profile-prefill-partial', {
+        given_name: 'Nombre distinto del proveedor',
+        family_name: 'Ñahui de la Cruz',
+      });
+      assert.equal(next.me.id, initial.me.id);
+      assert.equal(next.me.profile.givenNames, 'Ána María');
+      assert.equal(next.me.profile.familyNames, 'Ñahui de la Cruz');
+      assert.equal(next.me.profileComplete, false);
+      assert.deepEqual(
+        (await responseProfile(await me(next.accessToken))).profile,
+        next.me.profile,
+      );
+    },
+  );
+
+  await t.test(
+    'QA-M1-013 and 027 subsequent Google login preserves edited names and the rest of the profile',
+    async () => {
+      const initial = await exchange('profile-prefill-edited', {
+        given_name: 'Nombre sintético',
+        family_name: 'Apellido sintético',
+      });
+      assert.equal(initial.me.profile.givenNames, 'Nombre sintético');
+      assert.equal(initial.me.profile.familyNames, 'Apellido sintético');
+      await responseProfile(await patch(initial.accessToken, required));
+      const complete = await responseProfile(await upload(initial.accessToken));
+      assert.equal(complete.profileComplete, true);
+      const before = await profileRow(initial.me.id);
+      assert.equal((await logout(initial.accessToken)).status, 204);
+      const next = await exchange('profile-prefill-edited', {
+        given_name: 'Nombre actualizado en Google',
+        family_name: 'Apellido actualizado en Google',
+      });
+      assert.equal(next.me.id, initial.me.id);
+      assert.deepEqual(next.me.profile, complete.profile);
+      assert.deepEqual(await profileRow(next.me.id), before);
+      assert.equal(next.me.capabilities.discoverAuthorized, false);
+      assert.equal(next.me.capabilities.socialEligible, false);
+      assert.equal(next.me.verifications.age.effectiveStatus, 'not_started');
+      assert.equal(
+        next.me.verifications.university.effectiveStatus,
+        'not_started',
+      );
+      assert.equal((await me(initial.accessToken)).status, 401);
+    },
+  );
+
+  await t.test(
     'QA-M1-022 and 029 persisted partial registration, every required field and optional fields',
     async () => {
       const first = await exchange('profile-completeness');

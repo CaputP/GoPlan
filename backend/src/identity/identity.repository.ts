@@ -6,6 +6,7 @@ import {
   isProfileComplete,
   ProfileValidationError,
   profileColumns,
+  validGoogleProfileName,
 } from './profile-validation';
 import type { ProfileChanges, UniversityPage } from './profile-validation';
 import {
@@ -20,6 +21,8 @@ export interface GoogleIdentityClaims {
   emailVerified: boolean;
   hostedDomain?: string;
   photoUrl?: string;
+  givenNames?: string;
+  familyNames?: string;
 }
 
 type AccountOperation<T> = (
@@ -58,6 +61,8 @@ export class IdentityRepository {
   ): Promise<T | undefined> {
     const { subject, loginEmail, emailVerified, hostedDomain = null } = claims;
     const googlePhotoUrl = validGooglePhotoUrl(claims.photoUrl) ?? null;
+    const givenNames = validGoogleProfileName(claims.givenNames) ?? null;
+    const familyNames = validGoogleProfileName(claims.familyNames) ?? null;
     if (!subject.trim() || !loginEmail.trim())
       throw new Error('Identidad incompleta.');
 
@@ -79,6 +84,12 @@ export class IdentityRepository {
                AND (login_email, email_verified, hosted_domain, google_photo_url) IS DISTINCT FROM ($2, $3, $4, $5)`,
               [userId, loginEmail, emailVerified, hostedDomain, googlePhotoUrl],
             );
+            await this.prefillGoogleNames(
+              client,
+              userId,
+              givenNames,
+              familyNames,
+            );
           }
           return operation(client, userId, status);
         }
@@ -98,6 +109,12 @@ export class IdentityRepository {
             googlePhotoUrl,
           ],
         );
+        await this.prefillGoogleNames(
+          client,
+          rows[0].id,
+          givenNames,
+          familyNames,
+        );
         return operation(client, rows[0].id, 'enabled');
       });
 
@@ -108,6 +125,28 @@ export class IdentityRepository {
       if (!(error instanceof GoogleSubjectConflictError)) throw error;
       return resolve();
     }
+  }
+
+  // Existing accounts are locked and new accounts are still uncommitted.
+  // Provider data fills missing fields only; an edited profile takes precedence.
+  private async prefillGoogleNames(
+    client: PoolClient,
+    userId: string,
+    givenNames: string | null,
+    familyNames: string | null,
+  ) {
+    if (givenNames === null && familyNames === null) return;
+    await client.query(
+      `INSERT INTO goplan_data.profiles AS p (user_id, given_names, family_names, updated_at)
+       VALUES ($1, $2, $3, clock_timestamp())
+       ON CONFLICT (user_id) DO UPDATE SET
+         given_names = COALESCE(p.given_names, EXCLUDED.given_names),
+         family_names = COALESCE(p.family_names, EXCLUDED.family_names),
+         updated_at = EXCLUDED.updated_at
+       WHERE (p.given_names IS NULL AND EXCLUDED.given_names IS NOT NULL)
+          OR (p.family_names IS NULL AND EXCLUDED.family_names IS NOT NULL)`,
+      [userId, givenNames, familyNames],
+    );
   }
 
   async readOwnProfile(client: PoolClient, userId: string) {

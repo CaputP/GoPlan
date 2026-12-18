@@ -116,6 +116,71 @@ void main() {
   );
 
   testWidgets(
+    'server names prefill onboarding and edited names survive restore',
+    (tester) async {
+      final user = AuthUser.fromJson({
+        'id': previewUser.id,
+        'administrativeStatus': 'enabled',
+        'profileComplete': false,
+        'googlePhotoAvailable': false,
+        'profile': {
+          'loginEmail': previewUser.loginEmail,
+          'givenNames': 'Nombre sintético',
+          'familyNames': 'Apellido sintético',
+          'photoRef': null,
+          'universityId': null,
+          'universityName': null,
+          'career': null,
+          'birthDate': null,
+          'semester': null,
+          'bio': null,
+        },
+        'verifications': {
+          'university': {'effectiveStatus': 'not_started'},
+          'age': {'effectiveStatus': 'not_started'},
+        },
+      });
+      final api = PreviewApi(user: user);
+      final storage = PreviewStorage();
+      await tester.pumpWidget(profilePreview(api, storage));
+      await tester.pumpAndSettle();
+
+      String? value(String label) =>
+          tester.widget<TextField>(field(label)).controller?.text;
+
+      expect(find.text('Cuéntanos sobre ti'), findsOneWidget);
+      expect(value('Nombres *'), 'Nombre sintético');
+      expect(value('Apellidos *'), 'Apellido sintético');
+      expect(api.patches, isEmpty);
+      await enter(tester, 'Nombres *', 'Nombre editado');
+      await enter(tester, 'Apellidos *', 'Apellido editado');
+
+      // A same-account revalidation must keep unsaved input until the user
+      // explicitly submits it.
+      await scopeOf(tester).read(authProvider.notifier).restore();
+      await tester.pumpAndSettle();
+      expect(value('Nombres *'), 'Nombre editado');
+      expect(value('Apellidos *'), 'Apellido editado');
+      expect(api.patches, isEmpty);
+      await press(tester, 'Guardar avance');
+      expect(api.patches.single, {
+        'givenNames': 'Nombre editado',
+        'familyNames': 'Apellido editado',
+      });
+      expect(api.user.profileComplete, isFalse);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(profilePreview(api, storage));
+      await tester.pumpAndSettle();
+      expect(find.text('Cuéntanos sobre ti'), findsOneWidget);
+      expect(value('Nombres *'), 'Nombre editado');
+      expect(value('Apellidos *'), 'Apellido editado');
+      expect(api.patches, hasLength(1));
+    },
+  );
+
+  testWidgets(
     'QA-M1-064 validates field errors, retains and restores a draft',
     (tester) async {
       tester.view.devicePixelRatio = 1;
