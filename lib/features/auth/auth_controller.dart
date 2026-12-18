@@ -55,6 +55,13 @@ final authApiProvider = Provider<AuthApi>(
   ),
 );
 
+final profileApiProvider = Provider<ProfileApi>(
+  (ref) => DioAuthApi(
+    ref.watch(dioProvider),
+    ref.watch(appConfigProvider).apiBaseUrl,
+  ),
+);
+
 final sessionStorageProvider = Provider<SessionStorage>(
   (ref) => const SecureSessionStorage(
     FlutterSecureStorage(
@@ -79,6 +86,7 @@ final authProvider = NotifierProvider<AuthController, AuthState>(
 
 class AuthController extends Notifier<AuthState> {
   bool _busy = false;
+  int _sessionGeneration = 0;
   Timer? _exchangeCooldown;
   Timer? _restoreCooldown;
 
@@ -209,9 +217,67 @@ class AuthController extends Notifier<AuthState> {
     return cleared;
   });
 
+  /// The credential stays in secure storage; a request for an old session
+  /// cannot publish a response after logout, a restore, or an account change.
+  Future<T> withProfileSession<T>(
+    String userId,
+    Future<T> Function(String token) operation,
+  ) async {
+    final generation = _sessionGeneration;
+    bool isCurrent() =>
+        ref.mounted &&
+        !_busy &&
+        generation == _sessionGeneration &&
+        state.phase == AuthPhase.signedIn &&
+        state.user?.id == userId;
+
+    void requireCurrent() {
+      if (!isCurrent()) throw const ApiException(ApiFailure.cancelled);
+    }
+
+    final storage = ref.read(sessionStorageProvider);
+    try {
+      requireCurrent();
+      final stored = await storage.read();
+      requireCurrent();
+      if (stored == null ||
+          stored.backend != _backend ||
+          !sessionTokenPattern.hasMatch(stored.token)) {
+        throw const ApiException(ApiFailure.http, statusCode: 401);
+      }
+
+      final result = await operation(stored.token);
+      requireCurrent();
+      if (result is AuthUser) {
+        if (result.id != userId) {
+          throw const ApiException(ApiFailure.invalidResponse);
+        }
+        state = AuthState.signedIn(result);
+      }
+      return result;
+    } on ApiException catch (error) {
+      if (!isCurrent()) {
+        throw const ApiException(ApiFailure.cancelled);
+      }
+      if (error.statusCode == 401) {
+        await _run(
+          () => _clearSession(
+            storage,
+            const AuthState.signedOut(AuthNotice.expired),
+          ),
+        );
+      }
+      rethrow;
+    } on Exception {
+      requireCurrent();
+      throw const ApiException(ApiFailure.unknown);
+    }
+  }
+
   Future<void> _run(Future<AuthState> Function() action) async {
     if (_busy) return;
     _busy = true;
+    _sessionGeneration++;
     state = const AuthState.checking();
     try {
       final next = await action();

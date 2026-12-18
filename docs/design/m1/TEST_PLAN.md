@@ -75,17 +75,19 @@ Rutas: `POST /v1/auth/google`, `POST /v1/auth/logout`, `GET /v1/me`. Contrato D0
 
 ## 6. Matriz de casos: perfil y catálogo
 
-Rutas: `GET /v1/me`, `PATCH /v1/me/profile`, `GET /v1/universities` (D05 §6).
+Rutas: `GET /v1/me`, `PATCH /v1/me/profile`, `GET /v1/universities` y los recursos de fotografía privada descritos en D05 §6.4 y ADR-0013.
 
 | ID | Precondición y acción | Resultado esperado | Nivel / prioridad / fuente |
 |---|---|---|---|
 | QA-M1-022 | Omitir individualmente cada campo obligatorio; omitir ambos opcionales | Con un obligatorio ausente perfil incompleto; si solo faltan opcionales, completo | Unit/HTTP / C / RF-ID-003–004 |
 | QA-M1-023 | PATCH de perfil con nombres Unicode válidos; luego vacío, fecha imposible/futura, null obligatorio, tipos erróneos y longitud excesiva | Valores válidos persisten; inválidos 400 sin cambio parcial; no rechazar apellidos compuestos | HTTP / H / RF-ID-004, D05 §6.2 |
 | QA-M1-024 | PATCH con role, verified, status, loginEmail, expiresAt, userId o campo desconocido | 400 VALIDATION_ERROR; no mutar campos de servidor ni conceder roles | HTTP/BD / C / RNF-ID-002 |
-| QA-M1-025 | Foto ajena/URL arbitraria/binario; falta foto Google | Rechazar referencias no autorizadas y binarios; no inventar foto; perfil sigue incompleto hasta solución aprobada | HTTP/Flutter / C / RF-ID-004, RNF-ID-004 |
+| QA-M1-025 | Foto ajena, URL arbitraria, binarios en PATCH, falta foto Google; carga propia válida e inválida; importación del atributo firmado | Rechazar referencias ajenas, obsoletas y externas. Aceptar imágenes válidas exclusivamente en los recursos dedicados, acotar bytes y píxeles, recodificar y retirar metadatos. Una foto ausente permite iniciar sesión y deja el perfil incompleto. Una carga fallida conserva la foto anterior. La foto propia persiste al iniciar sesión de nuevo. La recuperación requiere titularidad. | HTTP/Flutter / C / RF-ID-004, RNF-ID-004 |
 | QA-M1-026 | Seleccionar universidad inexistente/deshabilitada; consultar catálogo con cursor válido/inválido y límites | No guardar selección inválida; lista solo habilitadas, orden estable; cursor inválido 400; no dominios internos | HTTP / H / RF-ID-005 |
 | QA-M1-027 | Repetir mismo PATCH; cambiar universidad/fecha después de verificación | Repetición sin efectos duplicados; cambio sensible invalida aprobación afectada y cancela solicitudes/avisos incompatibles en transacción (D) | BD/HTTP / C / D04 §6, D05 §6.2 |
 | QA-M1-028 | Consultar perfil propio con ID de otro usuario, sesión ajena, estado restringido; analizar serialización | Solo DTO autorizado, sin sub, digest, claims, IDs de revisores ni PII ajena; no perfil completo en restricted | HTTP / C / RNF-ID-002,004 |
+
+Para GP-ID-004, QA-M1-027 comprueba la repetición y la persistencia previa a las verificaciones. La invalidación transaccional de aprobaciones, solicitudes y avisos se verifica en GP-ID-005/006. QA-M1-029 comprueba la denegación de capacidades sociales en este incremento; las rutas y los efectos de solicitud de verificación se acreditarán cuando estén implementados. Las cargas, el candidato firmado y las respuestas remotas de fotografía usan fixtures sintéticos en las pruebas.
 
 ## 7. Matriz de casos: verificación universitaria y correo
 

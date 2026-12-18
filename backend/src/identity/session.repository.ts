@@ -54,6 +54,7 @@ export class SessionRepository {
     token: string,
     operation: (client: PoolClient, userId: string, at: Date) => Promise<T>,
     now?: Date,
+    { touch = true }: { touch?: boolean } = {},
   ): Promise<T | undefined> {
     if (!isSessionToken(token)) return undefined;
 
@@ -61,16 +62,19 @@ export class SessionRepository {
       const session = await this.lockSession(client, digest(token));
       if (session?.status !== 'enabled') return undefined;
       const at = now ?? new Date();
-      // The account and session stay locked until the protected operation and
-      // activity update commit together. Any operation failure rolls both back.
+      // The account and session remain locked during the protected operation.
+      // A preliminary read before external work does not count as activity.
 
-      const result = await client.query(
-        `UPDATE goplan_data.sessions
-         SET last_seen_at = GREATEST(last_seen_at, $2::timestamptz)
-         WHERE id = $1 AND revoked_at IS NULL
+      const eligible = `WHERE id = $1 AND revoked_at IS NULL
            AND created_at <= $2
            AND $2 < last_seen_at + INTERVAL '24 hours'
-           AND $2 < absolute_expires_at`,
+           AND $2 < absolute_expires_at`;
+      const result = await client.query(
+        touch
+          ? `UPDATE goplan_data.sessions
+             SET last_seen_at = GREATEST(last_seen_at, $2::timestamptz)
+             ${eligible}`
+          : `SELECT id FROM goplan_data.sessions ${eligible}`,
         [session.id, at],
       );
       if (result.rowCount !== 1) return undefined;

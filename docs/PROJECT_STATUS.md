@@ -1,6 +1,6 @@
 # Estado de GoPlan
 
-Última actualización del 13 de diciembre de 2026 en `CaputP/GoPlan`.
+Última actualización del 18 de diciembre de 2026 en `CaputP/GoPlan`.
 
 ## M0 · Base técnica
 
@@ -196,7 +196,7 @@ La base se recuperó en el mismo contenedor. NestJS y la app se mantuvieron en e
 
 La consolidación propone D03–D07 para G0 y registra los ADR-0010 y ADR-0011 ya ratificados por Dirección. D06 contiene 72 casos diseñados de M1 con estado `Not Run`. La matriz conserva `REF-01` a `REF-10` y `REQ-Q01` a `REQ-Q05`. Permanecen abiertos los detalles de diseño y operación y la especificación de M2 a M7. [Diseño de M1](design/m1/README.md) · [Matriz de decisiones](requirements/DECISION_MATRIX.md)
 
-**M0 y M1 siguen abiertos.** GP-TECH-001 conserva el trabajo de contratos y validación técnica. GP-ID-001 conserva sus dependencias de GP-REQ-001 y GP-TECH-001. G1 está cerrada tras la integración de GP-DB-002. G2 habilitó GP-ID-002 exclusivamente con datos sintéticos. GP-ID-003 está en `Review` con QA-M1-071 completada en desarrollo controlado y la bienvenida V2 verificada localmente. GP-ID-004–008 permanecen en `Backlog`. G3 depende de la validación sintética y G4 sigue bloqueada para operar con datos reales. [Puertas G0–G4](design/m1/IMPLEMENTATION_BACKLOG.md#4-puertas-de-aprobación) · [Decisiones vigentes](DECISIONS.md#ratificaciones-técnicas-de-m1)
+**M0 y M1 siguen abiertos.** GP-TECH-001 conserva el trabajo de contratos y validación técnica. GP-ID-001 conserva sus dependencias de GP-REQ-001 y GP-TECH-001. G1 está cerrada tras la integración de GP-DB-002. G2 habilitó GP-ID-002 exclusivamente con datos sintéticos. GP-ID-003 está integrado en `main` y continúa en `Review` hasta confirmar la regresión física del APK actualizado. Dirección autorizó GP-ID-004 con datos sintéticos sobre la integración existente. GP-ID-005–008 permanecen en `Backlog`. G3 depende de la validación sintética y G4 sigue bloqueada para operar con datos reales. [Integración del PR #14](#integración-del-pr-14-y-validación-física-pendiente) · [Puertas G0–G4](design/m1/IMPLEMENTATION_BACKLOG.md#4-puertas-de-aprobación)
 
 ## GP-DB-002
 
@@ -306,7 +306,7 @@ Reproducción desde `backend/` con Docker Compose disponible: `npm run test:migr
 
 ## GP-ID-003
 
-**Estado: Review.** QA-M1-071 se completó en Android físico. La bienvenida V2 y la identidad nativa de Android están pendientes de revisión de Dirección e integración. La rama `feature/GP-ID-003-google-auth` parte de `main` en `3bab97ec295eba04659a7f8d3a0a8c655930865d`. La preparación Android se verificó en `41e8f670a49724379adefcad22a02adf300f93f9`. Dirección técnica creó los clientes Android y Web de desarrollo y proporcionó los enunciados ratificados de GP-DEC-022 a GP-DEC-027. [Registro de decisiones](DECISIONS.md#ratificación-para-gp-id-003) · [Guía Android y OAuth](design/m1/ANDROID_OAUTH.md)
+**Estado: Review.** El [PR #14](https://github.com/CaputP/GoPlan/pull/14) integró la autenticación, la bienvenida V2 y la identidad nativa Android en `822abed6303f270b71fa0aa9b564d18848b206be`. QA-M1-071 se completó en un APK anterior en Android físico. La regresión física del APK actualizado con V2 y branding está pendiente de confirmación por Dirección. La rama `feature/GP-ID-003-google-auth` partió de `main` en `3bab97ec295eba04659a7f8d3a0a8c655930865d`. La preparación Android se verificó en `41e8f670a49724379adefcad22a02adf300f93f9`. Dirección técnica creó los clientes Android y Web de desarrollo y ratificó GP-DEC-022 a GP-DEC-027. [Evidencia del PR y del merge](#integración-del-pr-14-y-validación-física-pendiente) · [Guía Android y OAuth](design/m1/ANDROID_OAUTH.md)
 
 El APK debug incorpora `pe.goplan.app` y la actividad `pe.goplan.app.MainActivity`. La consulta pública en Google Play devolvió HTTP 404 y la API de registro sin credenciales devolvió HTTP 403. La disponibilidad global sigue sin confirmarse. [Ficha consultada](https://play.google.com/store/apps/details?id=pe.goplan.app&hl=es&gl=PE) · [API de estado de registro](https://developer.android.com/developer-verification/guides/check-registration-status)
 
@@ -466,3 +466,32 @@ El isotipo oficial se usa en los iconos de lanzamiento de cinco densidades, en l
 En Android 15 se verificó el icono adaptativo tras instalar la aplicación, en el lanzador y en Recientes. El isotipo conservó sus proporciones y quedó completo y legible con la máscara circular. La secuencia de 30 fotogramas mostró la transición desde el splash sobre `#0B0D14` hasta la pantalla principal sin destello blanco ni logo de Flutter en las muestras. Android 9 mostró el splash heredado con el mismo isotipo y fondo, seguido de la pantalla principal de GoPlan. [Capturas de Android 15 y 9](evidence/gp-id-003/android-native/README.md)
 
 Dirección aprobó las 12 categorías iniciales de Planes y su gestión dinámica desde la base de datos mediante GP-DEC-034. Su implementación corresponde a una historia posterior. [Decisión GP-DEC-034](DECISIONS.md#categorías-iniciales-de-planes)
+
+### Integración del PR #14 y validación física pendiente
+
+Se verificó la integración del PR #14 en `main` el 17/12/2026 a las 20:20:36 (hora de Lima), commit `822abed6303f270b71fa0aa9b564d18848b206be`. El commit final del PR `209f4f417193faa88414033fa1fb44f61a070543` corrigió el formato; Flutter CI pasó en el segundo intento después del HTTP 429 de Maven Central. Los workflows posteriores al merge terminaron en `success`.
+
+| Ejecución | Resultado observado |
+| --- | --- |
+| [Backend del PR](https://github.com/CaputP/GoPlan/actions/runs/50148083779) · [Flutter del PR](https://github.com/CaputP/GoPlan/actions/runs/50148083921) | Ambos exitosos en el commit final, incluido el APK debug. |
+| [Backend de main](https://github.com/CaputP/GoPlan/actions/runs/50200305181) | 104/104 pruebas de backend, 1/1 PostGIS real y 56/56 migraciones e identidad. Pasaron los casos concurrentes QA-M1-020. |
+| [Flutter de main](https://github.com/CaputP/GoPlan/actions/runs/50200305169) | 19 archivos con formato correcto, análisis sin hallazgos, 48/48 pruebas y APK debug compilado. |
+
+Dirección indicó durante la preparación de GP-ID-004 que todavía no ha probado el APK V2 con identidad nativa en su teléfono físico. La evidencia histórica de QA-M1-071 y los CI del merge quedan acreditados. El último criterio pendiente de GP-ID-003 es confirmar en Android físico el acceso Google, la restauración después de reiniciar y el logout con el APK actualizado. El estado de cierre documental propuesto previamente queda en `Review` hasta esa confirmación. Dirección autorizó implementar GP-ID-004 con datos sintéticos sobre el código ya integrado.
+
+## GP-ID-004 · Perfil y catálogo universitario
+
+Estado `Review`. Rama `feature/GP-ID-004-profile`, iniciada en `822abed6303f270b71fa0aa9b564d18848b206be` (merge del PR #14). Decisiones aprobadas [GP-DEC-035–039](DECISIONS.md#decisiones-aprobadas-para-gp-id-004). Estrategia técnica de almacenamiento en [ADR-0013](adr/ADR-0013-fotografias-privadas-perfil.md), propuesta para revisión de Dirección.
+
+- PostgreSQL: migración versionada para candidato de fotografía Google, fotos privadas normalizadas y catálogo sintético. Tres universidades de ejemplo habilitadas y una deshabilitada, sin dominios institucionales reales. El catálogo sintético solo se ofrece en desarrollo y pruebas.
+- NestJS: `GET /v1/me`, `PATCH /v1/me/profile`, `GET /v1/universities` y recursos privados de fotografía descritos en [D05 §6](design/m1/API_CONTRACTS.md#6-perfil-y-universidades). Las escrituras de perfil se limitan al titular autenticado; completitud calculada en servidor y elegibilidad social denegada. Los mecanismos de OAuth, nonce y sesión conservan su contrato.
+- Flutter: registro en dos pasos A02 y A03, perfil propio D01 y edición D02 del diseño V2. Conserva el correo de acceso como solo lectura, permite guardar avance y restaura el perfil confirmado por la API. Semestre permanece opcional en la API y omitido en interfaz hasta ratificar su rango académico; biografía opcional en edición.
+- Fotografía: recurso privado JPEG tras validar el formato real, bytes, dimensiones y contenido técnico de JPEG, PNG o WebP. La opción Google utiliza únicamente el candidato firmado ya validado y una descarga acotada. La foto elegida persiste entre inicios de sesión. La gestión de cambios sensibles tras verificaciones se difiere a GP-ID-005/006.
+
+### Verificaciones reproducibles
+
+El 18/12/2026 pasaron `npm ci --no-audit --no-fund`, lint, typecheck, formato backend y compilación TypeScript; 118/118 pruebas de backend, 62/62 casos de migración e identidad sobre PostgreSQL/PostGIS real y 1/1 prueba espacial con el rol de aplicación. Las variantes concurrentes de QA-M1-020 pasaron en ambas ejecuciones aisladas. El primer intento de migraciones encontró una denegación del acceso al pipe de Docker desde el sandbox; al ejecutar con acceso autorizado, las suites pasaron.
+
+Para Flutter pasaron formato Dart (24 archivos, 0 cambios), análisis estático sin hallazgos, 53/53 pruebas y `flutter build apk --debug --no-pub` después de aplicar el acento V2 de perfil. La composición de pruebas para inspección Android también compiló. Se verificaron A02, A03, D01 y D02 en Android 9 a 320, 390 y 480 dp con 22 capturas nativas, incluida la bienvenida y la selección de un JPEG sintético mediante el selector del sistema. La selección y confirmación de foto usaron la API de pruebas, y se comprobó por separado la persistencia con PostgreSQL real. El APK normal queda disponible en la ruta habitual. La nueva migración conserva su checksum y los cinco IDs GP-DEC-035–039 aparecen una sola vez en el registro de decisiones.
+
+[Comandos, resultados, correspondencia QA-M1-022–029/064/070 y evidencia Android](evidence/gp-id-004/README.md). QA-M1-027 y QA-M1-029 conservan sus variantes diferidas de verificaciones. La evidencia de CI del nuevo commit se obtendrá cuando Dirección cree el PR. El catálogo universitario real, la política de retención de fotos y el ADR-0013 requieren revisión antes de una operación con datos reales. GP-ID-003 continúa en `Review` por su regresión física pendiente y M0/M1 siguen abiertos.

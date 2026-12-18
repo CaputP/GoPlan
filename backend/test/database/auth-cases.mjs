@@ -10,7 +10,6 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { formatWithOptions } from 'node:util';
 import { Module } from '@nestjs/common';
 import { APP_FILTER, NestFactory } from '@nestjs/core';
-import { NodeAdapter } from '@nestjs/platform-node';
 import {
   AuthController,
   AuthTransportFilter,
@@ -25,6 +24,8 @@ import {
 import { IdentityModule } from '../../dist/identity/identity.module.js';
 import { SessionRepository } from '../../dist/identity/session.repository.js';
 import { queueBehindLock } from './identity-cases.mjs';
+import { createHttpAdapter } from '../../dist/auth/profile-transport.js';
+import { testProfileCases } from './profile-cases.mjs';
 
 const webId = 'fixture-web.apps.googleusercontent.com';
 const androidId = 'fixture-android.apps.googleusercontent.com';
@@ -87,11 +88,15 @@ export async function testAuthCases(
   const appLogs = [];
   const log = (...args) =>
     appLogs.push(formatWithOptions({ colors: false, depth: 4 }, ...args));
-  const app = await NestFactory.create(SyntheticAuthModule, new NodeAdapter(), {
-    logger: { log, error: log, warn: log, debug: log, verbose: log },
-    rawBody: true,
-    abortOnError: false,
-  });
+  const app = await NestFactory.create(
+    SyntheticAuthModule,
+    createHttpAdapter(),
+    {
+      logger: { log, error: log, warn: log, debug: log, verbose: log },
+      rawBody: true,
+      abortOnError: false,
+    },
+  );
   t.after(() => app.close());
   await app.listen(0, '127.0.0.1');
   const base = await app.getUrl();
@@ -283,12 +288,14 @@ export async function testAuthCases(
       assert.equal(/^[A-Za-z0-9_-]{43}$/.test(session.accessToken), true);
       assert.equal(session.me.administrativeStatus, 'enabled');
       assert.equal(session.me.profileComplete, false);
+      assert.equal(session.me.googlePhotoAvailable, false);
       assert.deepEqual(session.me.profile, {
         givenNames: null,
         familyNames: null,
         loginEmail: 'identity@example.invalid',
         photoRef: null,
         universityId: null,
+        universityName: null,
         career: null,
         birthDate: null,
         semester: null,
@@ -1022,4 +1029,12 @@ export async function testAuthCases(
       await errorCode(await me(session.accessToken), 401, 'SESSION_INVALID');
     },
   );
+  await testProfileCases(t, {
+    admin,
+    application,
+    request,
+    exchange,
+    me,
+    logout,
+  });
 }

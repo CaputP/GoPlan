@@ -1,7 +1,7 @@
 # GoPlan — Documento 05: Contratos API REST de identidad
 
 **Código:** GP-API-CONTRACT-001 | **Versión:** 0.1 | **Fecha:** 2026-12-06\
-**Estado:** GP-DEC-027 ratifica los tres endpoints iniciales y GP-DEC-029 añade el desafío y actualiza el intercambio de GP-ID-003. Las demás rutas conservan su estado de propuesta.\
+**Estado:** GP-DEC-027 ratifica los tres endpoints iniciales y GP-DEC-029 añade el desafío de GP-ID-003. GP-DEC-035–039 aprueban el alcance de perfil de GP-ID-004. El contrato de fotografías se propone en ADR-0013 y se implementa en este incremento para revisión. Las rutas de historias posteriores conservan su estado de propuesta.\
 **Ámbito:** M1 — Identidad y verificación.\
 **Historias:** GP-REQ-001, GP-TECH-001, GP-ID-001 y desglose candidato GP-ID-002–008.\
 **Fuentes:** [GP-SRS-001 v0.1](../../requirements/SRS.md) (PR #10, `e7031ad7c3b8255906d428a87792e287f081536e`), [GP-SDD-001 v0.1](SDD.md), [GP-DAT-001 v0.1](DATA_MODEL.md), GP-DEC-010–015 y ADR-0008. Esta consolidación registra [ADR-0010](../../adr/ADR-0010-migraciones-formales.md) y [ADR-0011](../../adr/ADR-0011-sesiones-opacas.md) con el alcance ratificado en Dirección.
@@ -16,7 +16,7 @@ Definir los mensajes, permisos, validaciones y respuestas que conectarán Flutte
 
 - Negocio bajo `/v1`, JSON UTF-8, nombres camelCase, IDs UUID como cadenas, fechas civiles `YYYY-MM-DD` y tiempos UTC ISO 8601 (`2026-12-06T18:00:00Z`). La BD usa snake_case y no se serializan filas completas.
 - `Authorization: Bearer <token-opaco>` en operaciones protegidas. No aceptar credenciales en query string, ni token Google como sesión propia. HTTPS en producción; `Cache-Control: no-store` en respuestas de identidad. Autenticación exclusiva Google (A).
-- Los cuerpos JSON deben ser objetos con campos permitidos; rechazar propiedades desconocidas, tipos incorrectos, campos administrativos y claves duplicadas. No convertir cadenas a números/booleanos de forma implícita. Límite candidato de cuerpo 32 KiB, sujeto a prueba del ID token real; no aceptar multipart ni binarios en M1 inicial. GET sin cuerpo.
+- Los cuerpos JSON deben ser objetos con campos permitidos. Se rechazan propiedades desconocidas, tipos incorrectos, campos administrativos y claves duplicadas. El límite de JSON para autenticación y perfil es 32 KiB. El recurso específico de fotografía (§6.4) admite bytes de imagen bajo su propio límite. GET se realiza sin cuerpo.
 - PATCH distingue ausencia (sin cambio) y null (solo campos que admiten borrado). No devolver tokens, digest, claims completos, códigos OTP, datos de evidencia ni errores internos. La sesión opaca solo se devuelve al emitirla. Correo y nacimiento visibles exclusivamente al titular en el DTO propio (y datos mínimos estrictamente necesarios para una revisión autorizada).
 - Colecciones con `items` y `nextCursor` (null al finalizar). Paginación por cursor opaco validado, orden estable y filtro fijo; límite por defecto 20, máximo 50, ambos propuestos. No incluir PII en cursor; firmarlo o validarlo estrictamente. UUID inválido: 400; recurso ajeno u oculto: 404.
 - Cada petición tiene `requestId` generado/validado por servidor; no incluir datos personales en identificadores, logs ni telemetría. Respuesta JSON con los campos definidos para cada operación. Sin envoltorio redundante de éxito. Los errores siguen §3. `204` no lleva cuerpo.
@@ -61,12 +61,14 @@ Ejemplo: cuenta sintética habilitada, completa, universidad pendiente, edad no 
   "id": "a0000000-0000-4000-8000-000000000001",
   "administrativeStatus": "enabled",
   "profileComplete": true,
+  "googlePhotoAvailable": true,
   "profile": {
     "givenNames": "Alex",
     "familyNames": "Ejemplo",
     "loginEmail": "alex@universidad.example",
-    "photoRef": "synthetic:avatar-001",
+    "photoRef": "photo:e0000000-0000-4000-8000-000000000001",
     "universityId": "b0000000-0000-4000-8000-000000000001",
+    "universityName": "Universidad de Ejemplo",
     "career": "Ingeniería de Sistemas",
     "birthDate": "2004-05-20",
     "semester": null,
@@ -89,7 +91,7 @@ Ejemplo: cuenta sintética habilitada, completa, universidad pendiente, edad no 
 }
 ```
 
-`profile` se devuelve con campos nulos cuando todavía no están completos; `loginEmail` viene de la identidad Google. `photoRef` es una referencia emitida/validada por servidor, no una URL arbitraria. La referencia `synthetic:` solo existe en fixtures de pruebas, nunca se acepta en producción. El mecanismo de foto propia está pendiente. DTO propio no contiene `sub`, `hostedDomain`, `email_verified`, IDs de revisores, roles crudos, digests ni metadatos de seguridad innecesarios. Las capacidades son informativas para Flutter, no permisos transferibles: servidor recalcula cada operación y sus restricciones por recurso. `discoverAuthorized` no concede acceso a todos los Planes. Los flags de descubrimiento representan política futura (M2), no un mapa implementado. En sesión restringida devolver un DTO mínimo diferente (RestrictedMeDto: id, administrativeStatus, requestDeletion, supportAvailable, serverTime); no devolver perfil ni cola de verificación.
+`profile` contiene campos nulos durante el registro. `loginEmail` viene de la identidad Google, `universityName` presenta el catálogo y `photoRef` identifica la foto privada emitida por el servidor. `googlePhotoAvailable` indica que el servidor conserva un candidato del atributo firmado; la acción de importación comprueba la disponibilidad efectiva al recuperar la imagen. Los DTO propios incluyen correo y nacimiento del titular. Los claims completos de Google, URL candidata, digests, roles crudos e IDs de revisión son internos. Las capacidades representan el estado calculado en servidor. La política de acceso social requiere ambas verificaciones. Los flags de descubrimiento representan la política futura de M2. En sesión restringida se prevé un DTO mínimo diferente (RestrictedMeDto); durante GP-ID-003/004 las sesiones de cuentas restringidas se rechazan.
 
 ### 4.2 VerificationSummaryDto
 
@@ -120,7 +122,7 @@ Respuesta 200 tanto al crear como al recuperar cuenta:
   "sessionScope":"normal",
   "idleTimeoutSeconds":86400,
   "absoluteExpiresAt":"2026-12-13T18:00:00Z",
-  "me":{"id":"a0000000-0000-4000-8000-000000000001","administrativeStatus":"enabled","profileComplete":false,"profile":{"givenNames":null,"familyNames":null,"loginEmail":"alex@universidad.example","photoRef":null,"universityId":null,"career":null,"birthDate":null,"semester":null,"bio":null},"verifications":{"university":{"effectiveStatus":"not_started","activeApproval":null,"pendingRequest":null,"lastRejection":null},"age":{"effectiveStatus":"not_started","activeApproval":null,"pendingRequest":null,"lastRejection":null}},"capabilities":{"completeProfile":true,"requestVerification":false,"discoverLimited":false,"discoverAuthorized":false,"socialEligible":false,"reviewVerifications":false,"requestDeletion":true},"serverTime":"2026-12-06T18:00:00Z"}
+  "me":{"id":"a0000000-0000-4000-8000-000000000001","administrativeStatus":"enabled","profileComplete":false,"googlePhotoAvailable":false,"profile":{"givenNames":null,"familyNames":null,"loginEmail":"alex@universidad.example","photoRef":null,"universityId":null,"universityName":null,"career":null,"birthDate":null,"semester":null,"bio":null},"verifications":{"university":{"effectiveStatus":"not_started","activeApproval":null,"pendingRequest":null,"lastRejection":null},"age":{"effectiveStatus":"not_started","activeApproval":null,"pendingRequest":null,"lastRejection":null}},"capabilities":{"completeProfile":true,"requestVerification":false,"discoverLimited":false,"discoverAuthorized":false,"socialEligible":false,"reviewVerifications":false,"requestDeletion":true},"serverTime":"2026-12-06T18:00:00Z"}
 }
 ```
 
@@ -138,7 +140,7 @@ Bearer, cuerpo vacío. 204 y revocar sesión actual; si token bien formado ya fu
 
 ### 6.1 GET /v1/me
 
-Bearer de sesión normal en GP-ID-003. Sin parámetros. Devuelve `200 MeDto` o `401 SESSION_INVALID` si la sesión no está vigente o la cuenta ya no está habilitada. El servidor valida la sesión y lee el perfil propio dentro de la misma transacción. Las verificaciones aún no tienen fuente de datos en este incremento y la elegibilidad social permanece denegada. El cliente vuelve a comprobar la sesión al restaurar o reanudar la app.
+Bearer de sesión normal en GP-ID-003 y GP-ID-004. Sin parámetros. Devuelve `200 MeDto` o `401 SESSION_INVALID` si la sesión no está vigente o la cuenta ya no está habilitada. El servidor valida la sesión y lee el perfil propio dentro de la misma transacción. Las verificaciones aún no tienen fuente de datos en este incremento y la elegibilidad social permanece denegada. El cliente vuelve a comprobar la sesión al restaurar o reanudar la app.
 
 ### 6.2 PATCH /v1/me/profile
 
@@ -164,9 +166,9 @@ Bearer normal, cuenta enabled. Cuerpo parcial, al menos un campo conocido. Ejemp
 | birthDate | Fecha civil real, no futura; YYYY-MM-DD exacto. Declarar edad no equivale a aprobarla. |
 | semester | null o entero positivo representable por smallint; rango académico definitivo P. Omitir UI o persistir null hasta acordar límite funcional. |
 | bio | null o cadena de hasta 500 caracteres, normalizar vacío a null; texto plano, sin HTML ejecutable. |
-| photoRef | Solo referencia autorizada para titular (no URL arbitraria ni binario); origen Google validado o mecanismo de foto propia pendiente. Rechazar referencia externa o ajena; en fixtures exclusivamente referencias sintéticas. |
+| photoRef | Referencia opaca vigente y autorizada del titular, emitida por §6.4. Se rechazan referencias externas, ajenas, obsoletas, URLs y binarios en PATCH. |
 
-Campo `loginEmail` no editable por PATCH. Tampoco `id`, `role`, `verified`, `status`, `expiresAt`, timestamps ni otros campos. Para campos obligatorios, null no se admite en PATCH ordinario; incompletos iniciales ya pueden contener null. La cuenta queda incompleta mientras falte un obligatorio. 200 MeDto actualizado. La propuesta de cambio de fecha/universidad (D): invalidar aprobación afectada, cancelar solicitudes incompatibles y sus avisos en la misma transacción; registrar motivo sin evidencia. Cambio de identidad reconocible puede requerir revisión adicional (P). Una revisión concurrente debe comprobar que corresponde al perfil actual, devolver 409 PROFILE_CHANGED si no coincide; no aprobar evidencia antigua. Repetir mismo PATCH sin cambios no debe generar revocaciones ni duplicar eventos. Si el usuario no tiene foto Google utilizable, no inventar foto real ni marcar perfil completo; la alternativa de foto propia es bloqueo para ese caso en operación real.
+El PATCH acepta exclusivamente sus campos declarados, sin claves duplicadas, con JSON de hasta 32 KiB. El perfil inicial admite campos nulos y guarda el progreso parcial. Los campos obligatorios requieren un valor válido cuando se incluyen en PATCH. Devuelve 200 MeDto actualizado, con la completitud calculada por servidor. Los errores 400 `VALIDATION_ERROR` pueden incluir `error.fields` con `{field,code}` y valores controlados (`INVALID_VALUE`, `INVALID_DATE`, `UNIVERSITY_UNAVAILABLE`, `PHOTO_UNAVAILABLE`). GP-DEC-036 aprueba la edición libre antes de la verificación. La invalidación de aprobaciones afectadas y la cancelación transaccional de solicitudes y avisos incompatibles se implementarán en GP-ID-005 y GP-ID-006, con revalidación bajo bloqueo de cuenta. En este incremento las verificaciones mantienen su estado no iniciado y la elegibilidad social está denegada. Repetir un PATCH equivalente conserva el perfil. El titular puede iniciar sesión aunque falte su foto y elegir una propia para completar el perfil.
 
 ### 6.3 GET /v1/universities
 
@@ -176,7 +178,17 @@ Bearer normal, cuenta habilitada incluso con perfil incompleto. Query `limit` y 
 {"items":[{"id":"b0000000-0000-4000-8000-000000000001","name":"Universidad de Ejemplo"}],"nextCursor":null}
 ```
 
-Solo universidades habilitadas y orden estable por nombre e ID. No revelar reglas internas, dominios de revisión, correos ni datos de administración. Catálogo sintético durante desarrollo; no afirmar que un dominio real fue autorizado. No hay endpoint público de escritura de catálogo en M1.
+Solo universidades habilitadas y visibles en el entorno, orden estable por nombre (collation C) e ID. El servidor valida un cursor opaco y los límites 1–50, con 20 por defecto. Un cursor inválido devuelve 400 `INVALID_CURSOR`. La respuesta contiene exclusivamente ID y nombre. Las filas sintéticas están disponibles en desarrollo y pruebas. Las universidades reales requieren validación para incorporarse al catálogo. La escritura administrativa corresponde a una historia posterior.
+
+### 6.4 Fotografía privada del perfil (ADR-0013 propuesto)
+
+| Operación | Contrato |
+| --- | --- |
+| `PUT /v1/me/profile/photo` | Bearer normal. Cuerpo de bytes JPEG, PNG o WebP con el Content-Type correspondiente y un máximo de 3 MiB. La API comprueba formato, decodificación, imagen estática, dimensiones y titularidad, recodifica sin metadatos y sustituye la foto propia en una transacción. Devuelve 200 MeDto. |
+| `POST /v1/me/profile/photo/google` | Bearer normal, sin cuerpo. Importa la foto candidata del atributo firmado previamente validado de Google, mediante origen explícitamente permitido y descarga acotada. La opción es una acción del titular. Devuelve 200 MeDto tras almacenar la imagen normalizada. |
+| `GET /v1/me/profile/photo` | Bearer normal. Devuelve únicamente los bytes JPEG de la foto actual del titular con `Cache-Control: no-store`; 404 si está ausente. |
+
+Una imagen inválida devuelve 400 `VALIDATION_ERROR` con `photoRef` e `INVALID_PHOTO`. Un tipo no soportado devuelve 415 `UNSUPPORTED_MEDIA_TYPE`, el exceso de tamaño devuelve 413 `PAYLOAD_TOO_LARGE`, una foto ausente 404 `NOT_FOUND`, una descarga Google fallida 503 `SERVICE_UNAVAILABLE` y una sustitución concurrente incompatible 409 `PROFILE_CHANGED`. Las escrituras fallidas preservan el perfil y la foto anterior. El canje Google mantiene el protocolo de nonce y sesión e incorpora el candidato privado. La foto personalizada persiste hasta que el titular solicita sustituirla. Ante una respuesta perdida, Flutter consulta el estado propio antes de permitir otro envío. [ADR-0013](../../adr/ADR-0013-fotografias-privadas-perfil.md)
 
 ## 7. Verificación universitaria
 

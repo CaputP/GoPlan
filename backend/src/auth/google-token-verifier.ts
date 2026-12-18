@@ -2,6 +2,7 @@ import { OAuth2Client } from 'google-auth-library';
 import type { Certificates } from 'google-auth-library';
 import type { GoogleIdentityClaims } from '../identity/identity.repository';
 import { isGoogleProof } from './google-proof';
+import { validGooglePhotoUrl } from './profile-photo';
 
 export const GOOGLE_TOKEN_VERIFIER = Symbol('GOOGLE_TOKEN_VERIFIER');
 
@@ -154,12 +155,14 @@ export class GoogleIdTokenVerifier implements GoogleTokenVerifier {
       )
         throw new InvalidGoogleToken();
 
+      const photoUrl = validGooglePhotoUrl(payload.picture);
       return {
         nonce: payload.nonce,
         subject: payload.sub,
         loginEmail: payload.email,
         emailVerified: true,
         hostedDomain: typeof payload.hd === 'string' ? payload.hd : undefined,
+        ...(photoUrl ? { photoUrl } : {}),
       };
     } catch {
       throw new InvalidGoogleToken();

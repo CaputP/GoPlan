@@ -7,23 +7,34 @@ import '../features/auth/auth_controller.dart';
 import '../features/auth/sign_in_screen.dart';
 import '../features/foundation/diagnostics_screen.dart';
 import '../features/foundation/home_screen.dart';
+import '../features/profile/profile_screen.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   const diagnosticsPath = '/diagnostico';
   final diagnosticsEnabled = ref.watch(appConfigProvider).diagnosticsEnabled;
   final authRefresh = ValueNotifier(ref.read(authProvider));
+  var pendingInitialRestore = true;
   ref.listen(authProvider, (_, next) => authRefresh.value = next);
   final router = GoRouter(
     refreshListenable: authRefresh,
     redirect: (context, state) {
       final phase = authRefresh.value.phase;
       final path = state.uri.path;
-      if (path == '/cuenta' &&
+      if (pendingInitialRestore && phase != AuthPhase.checking) {
+        pendingInitialRestore = false;
+        if (path == '/' && phase == AuthPhase.signedIn) return '/cuenta';
+      }
+      if ((path == '/cuenta' || path == '/cuenta/editar') &&
           (phase == AuthPhase.signedOut ||
               phase == AuthPhase.restoreUnavailable)) {
         return '/acceso';
       }
       if (path == '/acceso' && phase == AuthPhase.signedIn) return '/cuenta';
+      if (path == '/cuenta/editar' &&
+          phase == AuthPhase.signedIn &&
+          authRefresh.value.user?.profileComplete != true) {
+        return '/cuenta';
+      }
       return null;
     },
     routes: [
@@ -37,7 +48,16 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
         routes: [
           GoRoute(path: 'acceso', builder: (_, _) => const SignInScreen()),
-          GoRoute(path: 'cuenta', builder: (_, _) => const AccountScreen()),
+          GoRoute(
+            path: 'cuenta',
+            builder: (_, _) => const AccountScreen(),
+            routes: [
+              GoRoute(
+                path: 'editar',
+                builder: (_, _) => const AccountScreen(editing: true),
+              ),
+            ],
+          ),
           if (diagnosticsEnabled)
             GoRoute(
               path: 'diagnostico',

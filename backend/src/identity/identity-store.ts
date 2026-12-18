@@ -2,6 +2,11 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { PoolClient } from 'pg';
 import { DatabaseService } from '../database/database.service';
 import { schemaCompatibilityCheck } from '../database/schema-compatibility';
+import {
+  ProfilePhotoConflict,
+  ProfilePhotoNotFound,
+  ProfileValidationError,
+} from './profile-validation';
 
 const instant = 'timestamp with time zone';
 const identityColumns = {
@@ -18,6 +23,7 @@ const identityColumns = {
     login_email: 'text',
     email_verified: 'boolean',
     hosted_domain: 'text',
+    google_photo_url: 'text',
     created_at: instant,
     updated_at: instant,
   },
@@ -38,6 +44,7 @@ const identityColumns = {
     name: 'character varying(200)',
     code: 'character varying(40)',
     enabled: 'boolean',
+    synthetic: 'boolean',
     created_at: instant,
     updated_at: instant,
   },
@@ -60,9 +67,16 @@ const identityColumns = {
     revoked_at: instant,
     revoke_reason: 'text',
   },
+  profile_photos: {
+    user_id: 'uuid',
+    id: 'uuid',
+    content: 'bytea',
+    source: 'text',
+    updated_at: instant,
+  },
 };
 const nullableColumns = {
-  google_identities: ['hosted_domain'],
+  google_identities: ['hosted_domain', 'google_photo_url'],
   profiles: [
     'given_names',
     'family_names',
@@ -92,6 +106,8 @@ const expectedConstraints = {
     google_identities_subject_check: "CHECK ((btrim(subject) <> ''::text))",
     google_identities_login_email_check:
       "CHECK ((btrim(login_email) <> ''::text))",
+    google_identities_google_photo_url_length:
+      'CHECK (((google_photo_url IS NULL) OR (length(google_photo_url) <= 1024)))',
   },
   profiles: {
     profiles_pkey: 'PRIMARY KEY (user_id)',
@@ -124,6 +140,16 @@ const expectedConstraints = {
     sessions_check: 'CHECK ((last_seen_at >= created_at))',
     sessions_check1:
       "CHECK ((absolute_expires_at = (created_at + '168:00:00'::interval)))",
+  },
+  profile_photos: {
+    profile_photos_pkey: 'PRIMARY KEY (user_id)',
+    profile_photos_id_key: 'UNIQUE (id)',
+    profile_photos_user_id_fkey:
+      'FOREIGN KEY (user_id) REFERENCES goplan_data.users(id)',
+    profile_photos_content_check:
+      'CHECK (((octet_length(content) >= 1) AND (octet_length(content) <= 1048576)))',
+    profile_photos_source_check:
+      "CHECK ((source = ANY (ARRAY['google'::text, 'custom'::text])))",
   },
 };
 
@@ -160,6 +186,14 @@ export class IdentityStore {
         return operation(client);
       });
     } catch (error) {
+      // Only controlled business validation failures may cross the repository.
+      if (
+        error instanceof ProfileValidationError ||
+        error instanceof ProfilePhotoNotFound ||
+        error instanceof ProfilePhotoConflict
+      ) {
+        throw error;
+      }
       // PostgreSQL errors can carry the failed SQL value, including private identity claims.
       if (
         error instanceof Error &&

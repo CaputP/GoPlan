@@ -13,6 +13,19 @@ import {
   InvalidGoogleToken,
 } from './google-token-verifier';
 import type { GoogleTokenVerifier } from './google-token-verifier';
+import {
+  ProfilePhotoConflict,
+  ProfilePhotoNotFound,
+  isProfileComplete,
+} from '../identity/profile-validation';
+import type {
+  ProfileChanges,
+  UniversityPage,
+} from '../identity/profile-validation';
+import {
+  fetchGoogleProfilePhoto,
+  normalizeProfilePhoto,
+} from './profile-photo';
 
 function unstartedVerification() {
   return {
@@ -75,25 +88,97 @@ export class AuthService {
     );
   }
 
+  patchProfile(token: string, changes: ProfileChanges) {
+    return this.sessions.withValidSession(token, async (client, userId, at) => {
+      await this.identities.patchOwnProfile(client, userId, changes);
+      return this.ownProfile(client, userId, at);
+    });
+  }
+
+  universities(token: string, page: UniversityPage) {
+    return this.sessions.withValidSession(token, (client) =>
+      this.identities.listUniversities(client, page),
+    );
+  }
+
+  private photoSnapshot(token: string) {
+    return this.sessions.withValidSession(
+      token,
+      async (client, userId) => {
+        const profile = await this.identities.readOwnProfile(client, userId);
+        const candidate = await this.identities.googlePhotoCandidate(
+          client,
+          userId,
+        );
+        return { userId, photoRef: profile.photoRef, candidate };
+      },
+      undefined,
+      { touch: false },
+    );
+  }
+
+  async uploadPhoto(token: string, image: Buffer, contentType: string) {
+    const original = await this.photoSnapshot(token);
+    if (!original) return undefined;
+    const normalized = await normalizeProfilePhoto(image, contentType);
+    return this.updatePhoto(token, original, normalized, 'custom');
+  }
+
+  async useGooglePhoto(token: string) {
+    const original = await this.photoSnapshot(token);
+    if (!original) return undefined;
+    if (!original.candidate) throw new ProfilePhotoNotFound();
+    const normalized = await fetchGoogleProfilePhoto(original.candidate);
+    return this.updatePhoto(token, original, normalized, 'google');
+  }
+
+  private updatePhoto(
+    token: string,
+    original: { userId: string; photoRef: string | null; candidate?: string },
+    bytes: Buffer,
+    source: 'google' | 'custom',
+  ) {
+    // Image decoding and provider I/O are outside the transaction. Check the
+    // same session, account and selected reference again before mutating it.
+    return this.sessions.withValidSession(token, async (client, userId, at) => {
+      const profile = await this.identities.readOwnProfile(client, userId);
+      if (
+        userId !== original.userId ||
+        profile.photoRef !== original.photoRef ||
+        (source === 'google' &&
+          (await this.identities.googlePhotoCandidate(client, userId)) !==
+            original.candidate)
+      )
+        throw new ProfilePhotoConflict();
+      await this.identities.replaceOwnPhoto(client, userId, bytes, source);
+      return this.ownProfile(client, userId, at);
+    });
+  }
+
+  readPhoto(token: string) {
+    return this.sessions.withValidSession(token, async (client, userId) => {
+      const photo = await this.identities.readOwnPhoto(client, userId);
+      if (!photo) throw new ProfilePhotoNotFound();
+      return photo;
+    });
+  }
+
   async logout(token: string): Promise<void> {
     await this.sessions.revoke(token);
   }
 
   private async ownProfile(client: PoolClient, userId: string, at: Date) {
-    const profile = await this.identities.readOwnProfile(client, userId);
-    const profileComplete = [
-      profile.givenNames,
-      profile.familyNames,
-      profile.loginEmail,
-      profile.photoRef,
-      profile.universityId,
-      profile.career,
-      profile.birthDate,
-    ].every((field) => Boolean(field?.trim()));
+    const { googlePhotoAvailable, universityEnabled, ...profile } =
+      await this.identities.readOwnProfile(client, userId);
+    const profileComplete = isProfileComplete(
+      { ...profile, universityEnabled },
+      at,
+    );
     return {
       id: userId,
       administrativeStatus: 'enabled',
       profileComplete,
+      googlePhotoAvailable,
       profile,
       verifications: {
         university: unstartedVerification(),

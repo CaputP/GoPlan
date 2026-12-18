@@ -312,30 +312,3 @@ class _GoogleButton extends StatelessWidget {
     );
   }
 }
-
-class AccountScreen extends ConsumerWidget {
-  const AccountScreen({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final user = ref.watch(authProvider).user;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Mi cuenta')),
-      body: Center(
-        child: user == null
-            ? const CircularProgressIndicator()
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(user.loginEmail),
-                  const SizedBox(height: 20),
-                  OutlinedButton(
-                    onPressed: ref.read(authProvider.notifier).logout,
-                    child: const Text('Cerrar sesión'),
-                  ),
-                ],
-              ),
-      ),
-    );
-  }
-}

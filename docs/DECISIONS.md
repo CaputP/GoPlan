@@ -150,6 +150,20 @@ Las etiquetas aprobadas y sus claves de referencia proceden del Bloque C. El cat
 
 La implementación queda pendiente para M2 y M3. El modelo de datos, los contratos y los permisos de administración se definirán en esas historias. [Alcance del catálogo](design/v2/block-c/CATEGORY_CATALOG.md)
 
+## Decisiones aprobadas para GP-ID-004
+
+Dirección aprobó las siguientes decisiones de perfil y catálogo al autorizar GP-ID-004. Se comprobó que GP-DEC-035–039 estaban libres.
+
+| ID | Estado | Decisión |
+| --- | --- | --- |
+| GP-DEC-035 | Aprobada | El titular puede elegir una fotografía procedente de los atributos validados de Google o una fotografía propia. |
+| GP-DEC-036 | Aprobada | Edición libre antes de la verificación. Después se controlan los cambios sensibles y se reevalúan las verificaciones afectadas en las historias GP-ID-005 y GP-ID-006. |
+| GP-DEC-037 | Aprobada | Catálogo universitario dinámico desde PostgreSQL. Datos sintéticos en desarrollo y pruebas. Incorporación de universidades reales después de su validación. |
+| GP-DEC-038 | Aprobada | Carrera como texto validado por servidor. |
+| GP-DEC-039 | Aprobada | Nombre, fotografía, universidad y carrera visibles en contextos autorizados. Correo y fecha de nacimiento privados. |
+
+La estrategia de almacenamiento, normalización y recuperación de fotografías se propone para revisión técnica en [ADR-0013](adr/ADR-0013-fotografias-privadas-perfil.md). El alcance de GP-ID-004 incluye al titular y al catálogo. Las verificaciones y la presentación a terceros requieren sus contratos y autorizaciones correspondientes.
+
 ## Control de cambios
 
 Prioridad de fuentes declarada por el paquete: decisiones explícitas del usuario y SRS vigente → ADR/contratos aprobados → repositorio y pruebas → Figma → tablero. Si falta una fuente, registrar la ausencia. El paquete original no contiene el SRS vigente; el SRS 0.1 aportado posteriormente conserva el estado de borrador y la aprobación específica de identidad descritos arriba.

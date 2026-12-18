@@ -28,6 +28,7 @@ Las decisiones se ratificaron en la conversación; los archivos ADR definitivos 
 erDiagram
     USERS ||--|| GOOGLE_IDENTITIES : identifica
     USERS ||--o| PROFILES : tiene
+    USERS ||--o| PROFILE_PHOTOS : conserva
     UNIVERSITIES ||--o{ UNIVERSITY_DOMAINS : define
     UNIVERSITIES o|--o{ PROFILES : declara
     USERS ||--o{ SESSIONS : autentica
@@ -84,7 +85,7 @@ No persistir ID tokens de Google, access tokens ni refresh tokens. El correo no 
 | user_id | uuid | PK, FK users.id |
 | given_names | varchar(120) | NULL durante onboarding; no blanco al completar |
 | family_names | varchar(120) | NULL durante onboarding; no blanco al completar |
-| photo_ref | text | NULL durante onboarding; referencia autorizada, no binario |
+| photo_ref | text | NULL durante onboarding; referencia opaca `photo:<uuid>` a la foto propia autorizada |
 | university_id | uuid | NULL durante onboarding; FK universities.id |
 | career | varchar(160) | NULL durante onboarding; no blanco al completar |
 | birth_date | date | NULL durante onboarding; privada |
@@ -92,7 +93,7 @@ No persistir ID tokens de Google, access tokens ni refresh tokens. El correo no 
 | bio | varchar(500) | NULL; longitud propuesta |
 | updated_at | timestamptz | NN |
 
-Seis campos obligatorios cuentan correo de google_identities, nombres/apellidos como un concepto de identidad, foto, universidad, carrera y fecha. Completitud calculada por backend; no flag manipulable. D05 definirá validación Unicode, fechas, contenido, longitudes y edición. Foto importada de Google si válida; no descargar URLs arbitrarias en servidor; mecanismo seguro de foto aportada por usuario aún pendiente (P). No almacenar fotos/documentos de verificación aquí. Vista propia incluye correo y fecha; vista ajena solo campos autorizados, presentación del nombre pendiente; mapa reducido sin identidad ni coordenadas exactas. Cambio de fecha o universidad requiere reevaluar verificación afectada (D/P).
+Seis campos obligatorios cuentan correo de google_identities, nombres/apellidos como un concepto de identidad, foto, universidad, carrera y fecha. El servidor calcula la completitud con una foto propia autorizada y una universidad habilitada y visible en el entorno. GP-DEC-035–039 aprueban foto Google o propia, edición previa a verificación, catálogo dinámico, carrera como texto y privacidad del perfil. La foto se guarda en la tabla privada de §4.14. Vista propia incluye correo y fecha. Nombre, fotografía, universidad y carrera se muestran en contextos autorizados. Los cambios sensibles requieren reevaluación de las verificaciones correspondientes en GP-ID-005/006. [ADR-0013](../../adr/ADR-0013-fotografias-privadas-perfil.md)
 
 ### 4.4 universities — catálogo
 
@@ -105,7 +106,7 @@ Seis campos obligatorios cuentan correo de google_identities, nombres/apellidos 
 | created_at | timestamptz | NN |
 | updated_at | timestamptz | NN |
 
-No inventar dominios o universidades habilitadas. Seed de CI sintético (p. ej., `universidad.example`), no usarlo como prueba de condición real. Catálogo real y reglas de deshabilitación/revocación requieren aprobación; no borrar filas referenciadas.
+GP-ID-004 agrega `synthetic boolean NOT NULL DEFAULT false`. La migración versionada incorpora tres universidades sintéticas habilitadas y una deshabilitada, sin dominios. El servidor filtra las sintéticas en producción. Las universidades reales requieren validación antes de incorporarse al catálogo y los procesos de matrícula y revocación corresponden a sus historias.
 
 ### 4.5 university_domains — política de dominio
 
@@ -242,6 +243,20 @@ La migración de GP-ID-003 agrega dos tablas a `goplan_data`.
 | `google_auth_rate_windows` | PK `(operation, source_digest, window_start)`, operación `issue` o `exchange`, digest de origen de 32 bytes o `bytea` vacío para el contador global, instante de inicio de ventana y `attempts` entre 1 y 60. Índice por inicio de ventana para limpieza. |
 
 Solo se guardan digests SHA-256 del nonce y del verificador. El consumo elimina la fila si coinciden ambos digests y el desafío está vigente. PostgreSQL confirma esa eliminación en la misma transacción que los cambios de identidad y la sesión. Los contadores se reservan en una transacción propia para que un canje admitido por cuota cuente aunque después falle. Cada emisión elimina hasta 100 desafíos vencidos. Una reserva aceptada elimina hasta 100 ventanas anteriores al minuto previo. El migrador conserva DDL y `goplan_app` recibe los permisos de datos requeridos por el protocolo. [ADR-0012](../../adr/ADR-0012-proteccion-replay-oauth.md)
+
+### 4.14 Fotografías de perfil (ADR-0013 propuesto)
+
+La migración de GP-ID-004 amplía el esquema mediante `google_identities.google_photo_url text` (candidato privado de atributo firmado, ≤1024 caracteres), la marca sintética de universidades y la tabla `goplan_data.profile_photos`.
+
+| Columna | Tipo y restricción |
+| --- | --- |
+| user_id | uuid, PK y FK users.id. Una foto actual por titular. |
+| id | uuid, NN y UNIQUE. Identificador opaco que cambia al sustituir la foto. |
+| content | bytea, NN, entre 1 y 1048576 bytes. JPEG normalizado por la API. |
+| source | text, NN, CHECK google o custom. |
+| updated_at | timestamptz, NN. |
+
+El candidato Google se obtiene únicamente de claims previamente validados. La foto propia o importada se normaliza fuera de los bloqueos de la base y se guarda tras comprobar sesión y titularidad. La sustitución y la actualización de `profiles.photo_ref` se ejecutan en la misma transacción. `goplan_app` recibe SELECT y permisos de inserción y actualización limitados a las columnas requeridas. La gestión de DDL corresponde al migrador. El índice de catálogo por `(name, id)` con collation C para filas habilitadas soporta la paginación estable. [Propuesta ADR-0013](../../adr/ADR-0013-fotografias-privadas-perfil.md)
 
 ## 5. Índices e integridad
 

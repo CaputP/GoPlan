@@ -625,6 +625,7 @@ void main() {
       expect(find.text(ada.loginEmail), findsOneWidget);
       expect(api.verifiers, hasLength(1));
 
+      await tester.ensureVisible(find.text('Cerrar sesión'));
       await tester.tap(find.text('Cerrar sesión'));
       await tester.pumpAndSettle();
       expect(find.text(ada.loginEmail), findsNothing);
