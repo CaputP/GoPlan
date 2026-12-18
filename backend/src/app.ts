@@ -13,6 +13,7 @@ export async function createApp(
   const app = await NestFactory.create(AppModule, new NodeAdapter(), {
     abortOnError: false,
     ...options,
+    rawBody: true,
   });
 
   try {

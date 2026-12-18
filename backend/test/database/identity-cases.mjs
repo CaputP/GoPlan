@@ -38,7 +38,7 @@ async function waitForLocks(admin, queryPattern, expected) {
   );
 }
 
-async function queueBehindLock(admin, gate, queryPattern, operations) {
+export async function queueBehindLock(admin, gate, queryPattern, operations) {
   const blocker = await admin.connect();
   const pending = [];
   try {

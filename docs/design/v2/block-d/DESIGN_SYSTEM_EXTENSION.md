@@ -1,0 +1,8 @@
+# Extensión de diseño D
+Reutilizar el sistema del Bloque A y B/C Map-First v0.2: #0B0D14 fondo, #151823 tarjeta, #272B3B borde, #8B5CF6 primario, #A78BFA acento, #211A34 superficie suave, #C4B5FD texto suave, #F7F7FC texto principal, #B7BAC8 secundario, #A4A8B7 notas; estados #4ADE80, #FBBF24, #FCA5A5. CTA acento con texto oscuro. Inter o fallback local, sin fuentes distribuidas. Isotipo reutilizado sin modificación. No usar emojis en UI.
+
+- Topbar compacta 60–68 dp; navegación inferior Explorar / Mis planes / Perfil. Explorar es siempre el mapa B/C; no incorporar un feed de cuenta. Perfil, ajustes y gestión de planes propios son pantalla completa.
+- Perfil: avatar (inicial solo fixture), nombre reconocible, universidad/carrera, estado independiente de universidad y edad, CTA editar. La visibilidad del perfil ajeno sigue pendiente de política. No exponer correo ni nacimiento.
+- Grupos de ajustes: filas de mínimo 56 dp, icono, título, apoyo y chevrón; agrupación por tarea. Switch con etiqueta visible, estado semántico y objetivo táctil de fila. Píldoras de estado con texto; no depender del color.
+- Formularios: campos 48 dp, label visible, ayuda y error; botón 48 dp, radios 12/14/16/20/24; espaciados 8/12/16/24. Scroll vertical, no horizontal. No alturas rígidas en Flutter. SafeArea y teclado nativo.
+- Confirmaciones destructivas: panel modal con consecuencia explícita y cancelar; eliminación exige confirmación expresa. Foco y Escape en demo, validar lector de pantalla, foco de retorno y escalado de texto en Android. Estados de red/cargando/error/reintento en Flutter pendientes de implementación; no reportar éxito antes de respuesta del servidor.

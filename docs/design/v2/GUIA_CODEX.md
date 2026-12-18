@@ -1,0 +1,8 @@
+# Guía de consumo para Codex
+1. Leer `README_MAESTRO.md`, `DESIGN_SYSTEM.md` y `MAP_FIRST_REVISION.md`. Revisar SRS, decisiones, ADR, backlog, contratos y estado actual en Git antes de tocar código. Registrar la ratificación de categorías y Map-First en el registro oficial solo con autorización de Dirección; no inventar numeración GP-DEC.
+2. GP-ID-003: usar bienvenida aprobada A; no cambiar lógica OAuth, desafíos o sesiones por motivos de UI. Reemplazar icono provisional Google por recurso oficial conforme a su marca. Validar capturas Android y QA real, luego PR/CI según Dirección.
+3. GP-ID-004: perfil inicial A y edición D, con reglas de contrato vigentes. No añadir foto arbitraria ni datos no aprobados; resolver bloqueos de foto y cambios sensibles antes de operación real.
+4. GP-ID-005/006/007: verificación A/D. No implementar las acciones de revisor del prototipo en la app de estudiantes. No asumir que un correo válido prueba matrícula o edad.
+5. M2–M5: usar B/C v0.2 y el maestro; una única escena Mapbox en Explorar, panel adaptable, catálogo administrable, permisos de backend y membresía separada de solicitud. Filtros avanzados de B se mantienen como referencia de diseño. Conservar chat circunscrito al Plan.
+6. M6–M7: D es referencia visual de privacidad, reportes, bloqueos, eliminación, historial y ajustes; reglas pendientes requieren decisión/contrato. No dar por aprobado un comportamiento solo porque está en HTML.
+7. Entregas pequeñas por historia, pruebas de comportamiento y captura a 320/390/480, revisión de accesibilidad, estados de red, carga, error, vacío, sesión y permisos. No declarar Done sin integración y evidencia. No iniciar historias posteriores por haber recibido este paquete.

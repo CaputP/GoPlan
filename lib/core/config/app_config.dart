@@ -1,7 +1,12 @@
 enum AppEnvironment { development, test, production }
 
 class AppConfig {
-  const AppConfig._(this.environment, this.apiBaseUrl);
+  const AppConfig._(
+    this.environment,
+    this.apiBaseUrl,
+    this.googleOAuthWebClientId,
+    this.googleOAuthEnabled,
+  );
 
   factory AppConfig.fromEnvironment() => AppConfig.parse(
     appEnv: const String.fromEnvironment(
@@ -13,9 +18,18 @@ class AppConfig {
     apiBaseUrl: const bool.hasEnvironment('API_BASE_URL')
         ? const String.fromEnvironment('API_BASE_URL')
         : null,
+    googleOAuthWebClientId: const String.fromEnvironment(
+      'GOOGLE_OAUTH_WEB_CLIENT_ID',
+    ),
+    googleOAuthEnabled: const bool.fromEnvironment('GOOGLE_OAUTH_ENABLED'),
   );
 
-  factory AppConfig.parse({required String appEnv, String? apiBaseUrl}) {
+  factory AppConfig.parse({
+    required String appEnv,
+    String? apiBaseUrl,
+    String googleOAuthWebClientId = '',
+    bool googleOAuthEnabled = false,
+  }) {
     final environment = switch (appEnv) {
       'development' => AppEnvironment.development,
       'test' => AppEnvironment.test,
@@ -45,11 +59,31 @@ class AppConfig {
     final baseUrl = url.path.endsWith('/')
         ? url
         : url.replace(path: '${url.path}/');
-    return AppConfig._(environment, baseUrl);
+    if (googleOAuthWebClientId.isNotEmpty &&
+        !RegExp(r'^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$')
+            .hasMatch(googleOAuthWebClientId)) {
+      throw const FormatException(
+        'GOOGLE_OAUTH_WEB_CLIENT_ID debe ser un Client ID de Google.',
+      );
+    }
+    return AppConfig._(
+      environment,
+      baseUrl,
+      googleOAuthWebClientId.isEmpty ? null : googleOAuthWebClientId,
+      googleOAuthEnabled,
+    );
   }
 
   final AppEnvironment environment;
   final Uri apiBaseUrl;
+  final String? googleOAuthWebClientId;
+  final bool googleOAuthEnabled;
+
+  bool get allowsLocalGoogleOAuth =>
+      googleOAuthEnabled &&
+      environment == AppEnvironment.development &&
+      googleOAuthWebClientId != null &&
+      const {'localhost', '127.0.0.1', '::1'}.contains(apiBaseUrl.host);
 
   bool get diagnosticsEnabled =>
       environment != AppEnvironment.production &&

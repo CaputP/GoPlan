@@ -24,6 +24,8 @@ Credencial aleatoria CSPRNG de al menos 256 bits, persistir solo digest SHA-256 
 
 ## Consecuencias
 
+GP-DEC-023 ratifica que GoPlan exige autenticación nueva al vencimiento y carece de refresh token propio. GP-DEC-026 limita este incremento a sesiones normales de cuentas habilitadas. GP-DEC-027 exige validar replay antes de exponer OAuth real. [Decisiones GP-ID-003](../DECISIONS.md#ratificación-para-gp-id-003)
+
 La BD se consulta para autenticación y permisos; indisponibilidad deniega operaciones protegidas. Medir carga antes de plantear caché o Redis; no cambiar stack por anticipación. Probar límites exactos de tiempo, revocación, aislamiento, restauración y errores en QA-M1-009–021, 052–062, 065–067 y 070 según historia. QA-M1-071 requiere configuración OAuth real aprobada; no considerar fixtures como prueba real. No guardar PII real en CI.
 
 ## Procedencia y ajustes editoriales de integración

@@ -10,7 +10,7 @@ enum ApiFailure {
 }
 
 class ApiException implements Exception {
-  const ApiException(this.failure, {this.statusCode});
+  const ApiException(this.failure, {this.statusCode, this.retryAfter});
 
   factory ApiException.fromDio(DioException error) => switch (error.type) {
     DioExceptionType.connectionTimeout ||
@@ -19,18 +19,35 @@ class ApiException implements Exception {
     DioExceptionType.connectionError || DioExceptionType.badCertificate =>
       const ApiException(ApiFailure.connection),
     DioExceptionType.cancel => const ApiException(ApiFailure.cancelled),
-    DioExceptionType.badResponse => ApiException(
-      ApiFailure.http,
-      statusCode: error.response?.statusCode,
-    ),
+    DioExceptionType.badResponse => ApiException.fromResponse(error.response),
     DioExceptionType.unknown when error.error is FormatException =>
       const ApiException(ApiFailure.invalidResponse),
     DioExceptionType.unknown => const ApiException(ApiFailure.unknown),
     _ => const ApiException(ApiFailure.unknown),
   };
 
+  factory ApiException.fromResponse(Response<Object?>? response) {
+    final status = response?.statusCode;
+    final values = response?.headers['retry-after'];
+    final seconds = values != null && values.length == 1
+        ? int.tryParse(values.single)
+        : null;
+    return ApiException(
+      ApiFailure.http,
+      statusCode: status,
+      retryAfter:
+          status == 429 &&
+              seconds != null &&
+              seconds > 0 &&
+              seconds <= 2147483647
+          ? Duration(seconds: seconds)
+          : null,
+    );
+  }
+
   final ApiFailure failure;
   final int? statusCode;
+  final Duration? retryAfter;
 
   String get message => switch (failure) {
     ApiFailure.timeout => 'El servicio tardó demasiado en responder.',

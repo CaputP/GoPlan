@@ -1,11 +1,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
     <application
+        android:allowBackup="false"
+        android:fullBackupContent="@xml/goplan_backup_rules"
+        android:dataExtractionRules="@xml/goplan_data_extraction_rules"
         android:label="GoPlan"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round">
         <activity
-            android:name=".MainActivity"
+            android:name="${launcherActivity}"
             android:exported="true"
             android:launchMode="singleTop"
             android:taskAffinity=""

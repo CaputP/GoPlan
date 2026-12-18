@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Geometry and colors from assets/brand/goplan-welcome-isotype.svg. -->
+<gradient xmlns:android="http://schemas.android.com/apk/res/android"
+    android:type="linear"
+    android:startX="58.2"
+    android:startY="7.73006"
+    android:endX="58.2"
+    android:endY="133.988">
+    <item android:color="#C062F6" android:offset="0" />
+    <item android:color="#B156F7" android:offset="0.48" />
+    <item android:color="#8827F9" android:offset="1" />
+</gradient>

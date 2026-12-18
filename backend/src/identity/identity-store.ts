@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { PoolClient } from 'pg';
 import { DatabaseService } from '../database/database.service';
+import { schemaCompatibilityCheck } from '../database/schema-compatibility';
 
 const instant = 'timestamp with time zone';
 const identityColumns = {
@@ -60,8 +61,7 @@ const identityColumns = {
     revoke_reason: 'text',
   },
 };
-const expectedColumns = JSON.stringify(identityColumns);
-const nullableColumns = JSON.stringify({
+const nullableColumns = {
   google_identities: ['hosted_domain'],
   profiles: [
     'given_names',
@@ -74,10 +74,10 @@ const nullableColumns = JSON.stringify({
     'bio',
   ],
   sessions: ['revoked_at', 'revoke_reason'],
-});
+};
 
 // PostgreSQL 18 normalizes these definitions from the immutable v1 migration.
-const expectedConstraints = JSON.stringify({
+const expectedConstraints = {
   users: {
     users_pkey: 'PRIMARY KEY (id)',
     users_administrative_status_check:
@@ -125,74 +125,15 @@ const expectedConstraints = JSON.stringify({
     sessions_check1:
       "CHECK ((absolute_expires_at = (created_at + '168:00:00'::interval)))",
   },
-});
+};
 
-const identityTables = Object.keys(identityColumns)
-  .map((table) => `goplan_data.${table}`)
-  .join(', ');
-const prepareSchemaCheck = `
-  SET LOCAL search_path TO pg_catalog, pg_temp;
-  SET LOCAL intervalstyle TO postgres;
-  SET LOCAL standard_conforming_strings TO on;
-  SET LOCAL quote_all_identifiers TO off;
-  LOCK TABLE ${identityTables} IN ACCESS SHARE MODE
-`;
-const checkSchema = `
-  WITH expected AS (
-    SELECT t.key AS table_name, a.key AS column_name, a.value AS column_type,
-           NOT COALESCE(($2::jsonb -> t.key) ? a.key, false) AS not_null
-    FROM pg_catalog.jsonb_each($1::jsonb) AS t
-    CROSS JOIN LATERAL pg_catalog.jsonb_each_text(t.value) AS a
-  ), identity_schema AS (
-    SELECT oid FROM pg_catalog.pg_namespace WHERE nspname = 'goplan_data'
-  ), required_constraints AS (
-    SELECT t.key AS table_name, r.key AS constraint_name, r.value AS definition
-    FROM pg_catalog.jsonb_each($3::jsonb) AS t
-    CROSS JOIN LATERAL pg_catalog.jsonb_each_text(t.value) AS r
-  )
-  SELECT current_user = 'goplan_app'
-    AND pg_catalog.current_setting('session_replication_role') <> 'replica'
-    AND EXISTS (
-      SELECT FROM pg_catalog.pg_class AS c JOIN identity_schema AS s ON c.relnamespace = s.oid
-      WHERE c.relname = 'users' AND pg_catalog.has_schema_privilege(s.oid, 'USAGE')
-        AND pg_catalog.obj_description(c.oid, 'pg_class') = 'GoPlan GP-ID-002 identity v1'
-    )
-    AND NOT EXISTS (
-      SELECT FROM expected AS e
-      LEFT JOIN identity_schema AS s ON true
-      LEFT JOIN pg_catalog.pg_class AS c
-        ON c.relnamespace = s.oid AND c.relname = e.table_name AND c.relkind = 'r'
-      LEFT JOIN pg_catalog.pg_attribute AS a
-        ON a.attrelid = c.oid AND a.attname = e.column_name AND a.attnum > 0 AND NOT a.attisdropped
-      WHERE pg_catalog.format_type(a.atttypid, a.atttypmod) IS DISTINCT FROM e.column_type
-        OR pg_catalog.has_table_privilege(c.oid, 'SELECT') IS DISTINCT FROM true
-        OR a.attnotnull IS DISTINCT FROM e.not_null
-        OR (e.not_null AND NOT EXISTS (
-          SELECT FROM pg_catalog.pg_constraint AS nn
-          WHERE nn.conrelid = c.oid AND nn.contype = 'n' AND nn.conkey = ARRAY[a.attnum]
-            AND nn.conenforced AND nn.convalidated
-        ))
-    )
-    AND NOT EXISTS (
-      SELECT FROM required_constraints AS k
-      LEFT JOIN identity_schema AS s ON true
-      LEFT JOIN pg_catalog.pg_class AS c ON c.relnamespace = s.oid AND c.relname = k.table_name
-      LEFT JOIN pg_catalog.pg_constraint AS rule
-        ON rule.conrelid = c.oid AND rule.conname = k.constraint_name
-      LEFT JOIN pg_catalog.pg_index AS idx ON idx.indexrelid = rule.conindid
-      WHERE rule.convalidated IS DISTINCT FROM true
-        OR rule.conenforced IS DISTINCT FROM true
-        OR pg_catalog.pg_get_constraintdef(rule.oid, false) IS DISTINCT FROM k.definition
-        OR (rule.contype IN ('p', 'u')
-          AND (idx.indisunique AND idx.indisvalid AND idx.indisready AND idx.indislive
-               AND idx.indimmediate) IS DISTINCT FROM true)
-        OR (rule.contype = 'f' AND (
-          SELECT count(*) = 4 AND bool_and(t.tgenabled IN ('O', 'A'))
-          FROM pg_catalog.pg_trigger AS t
-          WHERE t.tgconstraint = rule.oid AND t.tgisinternal
-        ) IS DISTINCT FROM true)
-    ) AS compatible
-`;
+const isIdentitySchemaCompatible = schemaCompatibilityCheck({
+  columns: identityColumns,
+  nullableColumns,
+  constraints: expectedConstraints,
+  marker: { table: 'users', comment: 'GoPlan GP-ID-002 identity v1' },
+  requireTableSelect: true,
+});
 
 export class IdentityUnavailableError extends Error {
   constructor() {
@@ -213,13 +154,9 @@ export class IdentityStore {
   ): Promise<T> {
     try {
       return await this.database.transaction(async (client) => {
-        // Hold the table definitions against ACCESS EXCLUSIVE DDL until commit or rollback.
-        await client.query(prepareSchemaCheck);
-        const { rows } = await client.query<{ compatible: boolean }>(
-          checkSchema,
-          [expectedColumns, nullableColumns, expectedConstraints],
-        );
-        if (!rows[0]?.compatible) throw new IdentityUnavailableError();
+        if (!(await isIdentitySchemaCompatible(client))) {
+          throw new IdentityUnavailableError();
+        }
         return operation(client);
       });
     } catch (error) {

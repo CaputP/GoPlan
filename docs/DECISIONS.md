@@ -86,13 +86,69 @@ Dirección técnica ratificó las seis decisiones en el chat de Dirección y vol
 
 Las sesiones referencian la cuenta y el perfil referencia la universidad. Las decisiones ratificadas habilitan la persistencia inicial y la política base. Los contratos públicos, las verificaciones y la operación con datos reales conservan sus puertas de aprobación. [Modelo de datos D04](design/m1/DATA_MODEL.md#4-diccionario-físico-propuesto) · [Alcance de GP-ID-002](design/m1/IMPLEMENTATION_BACKLOG.md#gp-id-002--persistencia-inicial-y-autorización-base)
 
+### Ratificación para GP-ID-003
+
+Dirección técnica ratificó los seis identificadores y proporcionó sus enunciados en la solicitud de implementación de GP-ID-003. [00 — GoPlan | Dirección y Arquitectura](https://chatgpt.com/c/6ac1c8cd-5838-83e9-9e38-3fbaad3dc457)
+
+| ID | Ratificación | Enunciado aprobado |
+| --- | --- | --- |
+| GP-DEC-022 | Confirmada | Autorizar GP-ID-003 con pruebas sintéticas. Validar Google real posteriormente en un entorno controlado. |
+| GP-DEC-023 | Confirmada | Sin refresh token propio. Exigir nueva autenticación al vencer la sesión. |
+| GP-DEC-024 | Confirmada | Usar `pe.goplan.app` como identificador Android, con disponibilidad global pendiente de confirmación. |
+| GP-DEC-025 | Confirmada | Usar un proyecto Google Cloud separado para desarrollo, audiencia externa, identidad básica y acceso real controlado. |
+| GP-DEC-026 | Confirmada | No emitir sesiones para cuentas suspendidas o en eliminación hasta aprobar soporte restringido. |
+| GP-DEC-027 | Confirmada | Ratificar los tres endpoints iniciales de D05 y exigir protección verificable contra replay antes de habilitar OAuth real. |
+| GP-DEC-028 | Confirmada | Usar Credential Manager nativo en Android mediante Platform Channels, con nonce fresco generado por el servidor en cada intento. |
+| GP-DEC-029 | Confirmada | Incorporar `POST /v1/auth/google/challenge` y exigir el verificador del intento en `POST /v1/auth/google`. |
+| GP-DEC-030 | Confirmada | Persistir desafíos de un solo uso en PostgreSQL con vencimiento, límites, consumo atómico con la emisión de sesión y limpieza. |
+| GP-DEC-031 | Confirmada | Permitir OAuth real exclusivamente en desarrollo controlado, después de superar las pruebas de seguridad. Producción y CI deben mantenerlo deshabilitado. |
+
+Dirección ratificó GP-DEC-028–031 el 13 de diciembre de 2026 en la solicitud de protección contra replay de GP-ID-003. [ADR-0012](adr/ADR-0012-proteccion-replay-oauth.md) · [D05 §5](design/m1/API_CONTRACTS.md#5-autenticación-y-sesiones-adr-0011-y-adr-0012)
+
+La solicitud de la etapa 1 ordena adoptar `pe.goplan.app` como identificador Android, verificar su disponibilidad hasta donde permitan las fuentes, obtener las huellas públicas del certificado de depuración existente y documentar la futura configuración OAuth. La etapa abarca preparación y validación local de Android. [Estado de GP-ID-003](PROJECT_STATUS.md#gp-id-003)
+
 ### Reconciliaciones y puntos abiertos del paquete
 
 - D03 aún presentaba como propuestas las decisiones de migración y sesión. La edición las alinea con los ADR aceptados y conserva los detalles derivados para revisión.
-- D05 clasificaba como A la ausencia de refresh propio y D04 la incluía entre las ratificaciones. La clasificación D se alinea con D06 §14. Workspace es una ruta adicional P en D05 frente al inventario inicial de D03. [Contratos candidatos](design/m1/API_CONTRACTS.md) · [Plan de pruebas](design/m1/TEST_PLAN.md)
+- D05 clasificaba como A la ausencia de refresh propio y D04 la incluía entre las ratificaciones. D06 §14 conservó su estado D durante la consolidación. GP-DEC-023 la ratifica para GP-ID-003. Workspace conserva su estado P. [Contratos](design/m1/API_CONTRACTS.md) · [Plan de pruebas](design/m1/TEST_PLAN.md)
 - La renovación universitaria cada seis meses se mantiene ratificada. Las reglas de cálculo de calendario y la ventana de renovación, los límites de OTP, los roles de revisión, la evidencia admisible y el flujo de foto requieren aprobación específica.
 - El diseño de correo carece de outbox persistente. La recuperación duradera y las garantías de entrega requieren una decisión. Una cola administrativa solo permite revisar la operación con datos sintéticos mientras falten modalidad, titularidad, privilegios, retención y eliminación para evidencias reales. [Diseño de datos](design/m1/DATA_MODEL.md) · [Pendientes de D07](design/m1/IMPLEMENTATION_BACKLOG.md#6-contradicciones-y-decisiones-pendientes-de-consolidación)
 - D07 sitúa GP-ID-005 antes de GP-ID-006 y GP-ID-007, que aportan la revisión manual y la ejecución de avisos. Antes de autorizar GP-ID-005 debe acordarse qué casos pueden acreditarse con ese incremento. [Backlog de M1](design/m1/IMPLEMENTATION_BACKLOG.md#2-secuencia-y-dependencias)
+
+## UX/UI V2 y dirección Map-First
+
+Dirección ratificó la aprobación visual el 13 de diciembre de 2026 y confirmó la aprobación del catálogo de Planes al complementar GP-ID-003. [Paquete maestro](design/v2/README_MAESTRO.md) · [Decisión del Bloque C](design/v2/block-c/CATEGORY_CATALOG.md)
+
+| ID | Estado | Decisión |
+| --- | --- | --- |
+| GP-DEC-032 | Aprobada visualmente | Adoptar como referencia visual los bloques A (identidad y verificaciones), B (Explorar), C (Planes y participación) y D (cuenta y ajustes) del paquete UX/UI V2. GP-ID-003 aplica la bienvenida y el acceso Google del bloque A, con isotipo oficial, Inter y paleta V2. |
+| GP-DEC-033 | Aprobada como dirección de UX | Mantener el mapa como contexto persistente de Explorar. Presentar la selección en una tarjeta compacta y ampliar el detalle sobre el mismo mapa. Seleccionar un Plan conserva el contexto y requiere una acción explícita para iniciar una solicitud. La implementación corresponde a los hitos posteriores, con el adaptador Mapbox vigente. |
+| GP-DEC-034 | Aprobada funcionalmente | Adoptar las doce categorías iniciales de Planes de la tabla siguiente y administrar el catálogo dinámicamente desde la base de datos. La plataforma debe poder añadir, renombrar, ordenar y deshabilitar categorías sin recompilar Flutter cuando se usen iconos compatibles. |
+
+- La aprobación visual cubre la presentación de los cuatro bloques. El prototipo integrado queda como referencia en revisión y los filtros avanzados se detallarán en futuras historias. [Revisión Map-First](design/v2/MAP_FIRST_REVISION.md)
+- Los contratos vigentes siguen rigiendo los permisos y el modelo de datos. Las reglas aún abiertas de evidencias y foto, cambios sensibles, moderación, retención, finalización de Planes y efectos sobre membresías requieren decisiones específicas. [Matriz de decisiones](requirements/DECISION_MATRIX.md) · [Paquete maestro](design/v2/README_MAESTRO.md)
+- La bienvenida usa la G multicolor oficial y Google Sans Medium en el botón claro. El pie de demostración y su acción de reinicio pertenecen al HTML de referencia. En Flutter se conservan los estados y mensajes del controlador de autenticación y el acceso desde la ruta existente. [Criterios de aceptación V2](design/v2/UI_ACCEPTANCE_CRITERIA.md) · [Lineamientos de Google](https://developers.google.com/identity/branding-guidelines?hl=es-419)
+
+### Categorías iniciales de Planes
+
+Las etiquetas aprobadas y sus claves de referencia proceden del Bloque C. El catálogo clasifica los Planes para la creación y la exploración. El catálogo universitario corresponde a GP-ID-004. [Lista del Bloque C](design/v2/block-c/assets/category-catalog.json) · [Backlog de M1](BACKLOG.md#candidatos-de-implementación-m1-d07)
+
+| Clave de referencia | Categoría |
+| --- | --- |
+| `sports` | Deportes |
+| `gaming` | Gaming |
+| `study` | Estudio |
+| `social` | Social |
+| `gym` | Fitness |
+| `billiards` | Billar |
+| `food` | Gastronomía |
+| `culture` | Arte y cultura |
+| `adventure` | Aventura |
+| `entertainment` | Entretenimiento |
+| `technology` | Tecnología |
+| `other` | Otros |
+
+La implementación queda pendiente para M2 y M3. El modelo de datos, los contratos y los permisos de administración se definirán en esas historias. [Alcance del catálogo](design/v2/block-c/CATEGORY_CATALOG.md)
 
 ## Control de cambios
 

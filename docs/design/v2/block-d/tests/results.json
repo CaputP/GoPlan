@@ -1,0 +1,21 @@
+{
+  "checks": [
+    "Perfil, edición y campos privados/solo lectura; no se aprueban verificaciones por editar",
+    "Solicitudes independientes sin autoaprobación",
+    "Renovación pendiente conserva aprobación vigente y bloquea duplicados",
+    "Vencimiento, rechazo con motivo, nueva solicitud y perfil incompleto",
+    "Finalización solo creador tras inicio, confirmación, historial y sin repetir",
+    "Cuenta pendiente no puede gestionar planes activos en demo",
+    "Preferencias de avisos opcionales y recordatorios independientes",
+    "Privacidad, bloqueo y desbloqueo simulados",
+    "Reporte con tipo, recurso y motivo; sin datos reales ni suspensión automática",
+    "Logout y solicitud de eliminación con confirmación, sin afirmar borrado",
+    "320×640: perfil, verificaciones, confirmación y sin desbordamiento horizontal",
+    "390×844: perfil, verificaciones, confirmación y sin desbordamiento horizontal",
+    "480×900: perfil, verificaciones, confirmación y sin desbordamiento horizontal",
+    "Sin errores JS ni solicitudes HTTP(S) observadas"
+  ],
+  "count": 14,
+  "errors": [],
+  "externalRequests": []
+}

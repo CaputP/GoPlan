@@ -63,6 +63,8 @@ Cada PR de implementación registrará versiones y compatibilidad verificadas, e
 
 El borrador SRS v0.1 integrado en el PR #10 conserva GP-DEC-010 a GP-DEC-015. ADR-0011 registra sesiones propias opacas y revocables en PostgreSQL, con 24 h de inactividad y 7 días de vigencia absoluta. Google Sign-In y las verificaciones de universidad y edad conservan sus funciones separadas. [SRS v0.1](requirements/SRS.md) · [ADR-0011](adr/ADR-0011-sesiones-opacas.md)
 
+ADR-0012 integra Credential Manager en Android debug y un desafío OAuth de cinco minutos en PostgreSQL. NestJS consume el desafío en la misma transacción que resuelve la identidad y emite la sesión. El acceso real exige habilitación explícita en desarrollo local controlado y mantiene producción y CI deshabilitados. [ADR-0012](adr/ADR-0012-proteccion-replay-oauth.md)
+
 El SDD, el esquema físico, los contratos REST y los 72 casos de prueba se presentan para revisión. G1 cerró con GP-DB-002. G2 habilita únicamente GP-ID-002 con datos sintéticos, bajo GP-DEC-016 a GP-DEC-021. G4 exige resolver las condiciones de operación real antes de tratar evidencias personales. [Diseño de M1](design/m1/README.md) · [Puertas G0–G4](design/m1/IMPLEMENTATION_BACKLOG.md#4-puertas-de-aprobación)
 
 ## Límites propuestos
