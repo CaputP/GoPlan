@@ -196,7 +196,7 @@ La base se recuperó en el mismo contenedor. NestJS y la app se mantuvieron en e
 
 La consolidación propone D03–D07 para G0 y registra los ADR-0010 y ADR-0011 ya ratificados por Dirección. D06 contiene 72 casos diseñados de M1 con estado `Not Run`. La matriz conserva `REF-01` a `REF-10` y `REQ-Q01` a `REQ-Q05`. Permanecen abiertos los detalles de diseño y operación y la especificación de M2 a M7. [Diseño de M1](design/m1/README.md) · [Matriz de decisiones](requirements/DECISION_MATRIX.md)
 
-**M0 y M1 siguen abiertos.** GP-TECH-001 conserva el trabajo de contratos y validación técnica. GP-ID-001 conserva sus dependencias de GP-REQ-001 y GP-TECH-001. G1 está cerrada tras la integración de GP-DB-002. G2 habilitó GP-ID-002 exclusivamente con datos sintéticos. GP-ID-003 está en `Review` con QA-M1-071 completada en desarrollo controlado y la bienvenida V2 verificada localmente. GP-ID-004–008 permanecen en `Backlog`. G3 depende de la validación sintética y G4 sigue bloqueada para operar con datos reales. [Puertas G0–G4](design/m1/IMPLEMENTATION_BACKLOG.md#4-puertas-de-aprobación) · [Decisiones vigentes](DECISIONS.md#ratificaciones-técnicas-de-m1)
+**M0 y M1 siguen abiertos.** GP-TECH-001 conserva el trabajo de contratos y validación técnica. GP-ID-001 conserva sus dependencias de GP-REQ-001 y GP-TECH-001. G1 está cerrada tras la integración de GP-DB-002. G2 habilitó GP-ID-002 exclusivamente con datos sintéticos. GP-ID-003 está en `Done` tras la integración del PR #14, las verificaciones de CI en `main` y QA-M1-071 en desarrollo controlado. GP-ID-004–008 permanecen en `Backlog`. G3 depende de la validación sintética y G4 sigue bloqueada para operar con datos reales. [Cierre de GP-ID-003](#cierre-del-pr-14) · [Puertas G0–G4](design/m1/IMPLEMENTATION_BACKLOG.md#4-puertas-de-aprobación) · [Decisiones vigentes](DECISIONS.md#ratificaciones-técnicas-de-m1)
 
 ## GP-DB-002
 
@@ -306,7 +306,7 @@ Reproducción desde `backend/` con Docker Compose disponible: `npm run test:migr
 
 ## GP-ID-003
 
-**Estado: Review.** QA-M1-071 se completó en Android físico. La bienvenida V2 y la identidad nativa de Android están pendientes de revisión de Dirección e integración. La rama `feature/GP-ID-003-google-auth` parte de `main` en `3bab97ec295eba04659a7f8d3a0a8c655930865d`. La preparación Android se verificó en `41e8f670a49724379adefcad22a02adf300f93f9`. Dirección técnica creó los clientes Android y Web de desarrollo y proporcionó los enunciados ratificados de GP-DEC-022 a GP-DEC-027. [Registro de decisiones](DECISIONS.md#ratificación-para-gp-id-003) · [Guía Android y OAuth](design/m1/ANDROID_OAUTH.md)
+**Estado: Done.** El [PR #14](https://github.com/CaputP/GoPlan/pull/14) integró la autenticación Google, la bienvenida V2 y la identidad nativa Android en `main` el 17 de diciembre de 2026 (hora de Lima) con el commit `822abed6303f270b71fa0aa9b564d18848b206be`. QA-M1-071 se completó en Android físico y ambos workflows del merge terminaron con éxito. La rama `feature/GP-ID-003-google-auth` partió de `main` en `3bab97ec295eba04659a7f8d3a0a8c655930865d`. La preparación Android se verificó en `41e8f670a49724379adefcad22a02adf300f93f9`. Dirección técnica creó los clientes Android y Web de desarrollo y ratificó las decisiones GP-DEC-022 a GP-DEC-027. [Cierre y evidencia CI](#cierre-del-pr-14) · [Registro de decisiones](DECISIONS.md#ratificación-para-gp-id-003) · [Guía Android y OAuth](design/m1/ANDROID_OAUTH.md)
 
 El APK debug incorpora `pe.goplan.app` y la actividad `pe.goplan.app.MainActivity`. La consulta pública en Google Play devolvió HTTP 404 y la API de registro sin credenciales devolvió HTTP 403. La disponibilidad global sigue sin confirmarse. [Ficha consultada](https://play.google.com/store/apps/details?id=pe.goplan.app&hl=es&gl=PE) · [API de estado de registro](https://developer.android.com/developer-verification/guides/check-registration-status)
 
@@ -323,7 +323,7 @@ Se usaron Flutter 3.47.2, Dart 3.13.2 y el JBR de Android Studio instalado. `sig
 | `flutter build apk --debug --no-pub` | APK generado. SHA-256 del archivo: `ce98b92d055e0905d6c507fff36a15ac8f02dc5f99457d2c7206a71420622773`. |
 | `aapt dump badging` y `apksigner verify --print-certs` | Confirmaron paquete, actividad y ambas huellas del certificado del APK. El almacén debug existente conservó su fecha de modificación. |
 
-Las huellas del certificado y el procedimiento de configuración están en la [guía de OAuth](design/m1/ANDROID_OAUTH.md#certificado-debug). El CI de esta etapa se ejecutará al abrir el PR manual.
+Las huellas del certificado y el procedimiento de configuración están en la [guía de OAuth](design/m1/ANDROID_OAUTH.md#certificado-debug). En esta etapa quedó pendiente la ejecución de CI hasta abrir el PR manual.
 
 ### Implementación con pruebas sintéticas
 
@@ -344,7 +344,7 @@ El transporte de identidad en Web queda deshabilitado porque el adaptador XHR de
 | QA-M1-016–020 | Límites exactos de 24 h y 168 h, logout idempotente con otra sesión intacta, fallo y recuperación de PostgreSQL durante logout, y `/v1/me` concurrente con revocación en ambos órdenes de bloqueo. |
 | QA-M1-021 | Repeticiones sintéticas mantuvieron una cuenta y sesiones independientes. La verificación de nonce fresco y consumo único queda pendiente de la propuesta de replay. |
 | QA-M1-063, 065–067 | Cancelación, éxito sintético y timeout de intercambio sin repetición automática, respuestas `401`, `403`, `429` con `Retry-After` y `503`, restauración con consulta a API, cambio de usuario, ruta de cuenta protegida, separación de credenciales por backend y rechazo de redirecciones. |
-| QA-M1-070 | `npm ci --prefer-offline`, lint, tipos, formato, compilación y `npm test` **97/97**. `npm run test:database` **1/1** y `npm run test:migrations` **43/43** con PostgreSQL/PostGIS aislado. Flutter resolvió el lockfile con `flutter pub get --enforce-lockfile --offline`, comprobó el formato, analizó sin hallazgos y pasó **39/39** pruebas. El CI en GitHub queda pendiente del PR manual. |
+| QA-M1-070 | `npm ci --prefer-offline`, lint, tipos, formato, compilación y `npm test` **97/97**. `npm run test:database` **1/1** y `npm run test:migrations` **43/43** con PostgreSQL/PostGIS aislado. Flutter resolvió el lockfile con `flutter pub get --enforce-lockfile --offline`, comprobó el formato, analizó sin hallazgos y pasó **39/39** pruebas. En esta etapa el CI en GitHub quedó pendiente del PR manual. |
 | QA-M1-071 | Diferida en este incremento hasta la aprobación del protocolo de replay. [Resultado posterior en Android físico](#qa-m1-071-en-android-físico-y-corrección-de-la-navegación) |
 
 La primera ejecución ampliada detectó una solicitud de prueba sin la cabecera `Host` y alcanzó el límite de tiempo del conjunto en ese entorno. Se corrigió la solicitud y se ajustó el límite del conjunto a 420 s, dentro del límite de 8 min del paso de CI. Las comprobaciones de estado, identidad y migraciones anteriores se conservan.
@@ -457,7 +457,7 @@ adb -P 5039 -s 127.0.0.1:5555 pull /data/local/tmp/goplan-v2-shot.png docs/evide
 
 Al finalizar se ejecutaron `adb shell wm size reset` y `adb shell wm density reset` mediante el mismo servidor ADB. Se verificaron los valores originales de 720 × 1280 px y 320 dpi.
 
-La evidencia de GitHub Actions queda pendiente de un PR hacia `main` o un push a `main`, que son los eventos configurados para ambos workflows. [Flutter CI](../.github/workflows/flutter-ci.yml) · [Backend CI](../.github/workflows/backend-ci.yml)
+La verificación de V2 se ejecutó localmente antes del PR #14. Ambos workflows de GitHub Actions continuaron con la validación del PR y su integración en `main`. [Flutter CI](../.github/workflows/flutter-ci.yml) · [Backend CI](../.github/workflows/backend-ci.yml)
 
 ### Identidad nativa de Android
 
@@ -466,3 +466,20 @@ El isotipo oficial se usa en los iconos de lanzamiento de cinco densidades, en l
 En Android 15 se verificó el icono adaptativo tras instalar la aplicación, en el lanzador y en Recientes. El isotipo conservó sus proporciones y quedó completo y legible con la máscara circular. La secuencia de 30 fotogramas mostró la transición desde el splash sobre `#0B0D14` hasta la pantalla principal sin destello blanco ni logo de Flutter en las muestras. Android 9 mostró el splash heredado con el mismo isotipo y fondo, seguido de la pantalla principal de GoPlan. [Capturas de Android 15 y 9](evidence/gp-id-003/android-native/README.md)
 
 Dirección aprobó las 12 categorías iniciales de Planes y su gestión dinámica desde la base de datos mediante GP-DEC-034. Su implementación corresponde a una historia posterior. [Decisión GP-DEC-034](DECISIONS.md#categorías-iniciales-de-planes)
+
+### Cierre del PR #14
+
+El PR terminó integrado el 17/12/2026 a las 20:20:36 (America/Lima). Se sincronizó `main` por fast-forward y se confirmó el commit de integración `822abed6303f270b71fa0aa9b564d18848b206be`. Su árbol de archivos coincide con el commit final del PR `209f4f417193faa88414033fa1fb44f61a070543`.
+
+| Ejecución verificada | Resultado |
+| --- | --- |
+| Backend CI del PR #14 · [50148083779](https://github.com/CaputP/GoPlan/actions/runs/50148083779) | `success` en el commit final del PR. |
+| Flutter CI del PR #14 · [50148083921](https://github.com/CaputP/GoPlan/actions/runs/50148083921) | `success` en el segundo intento sobre el commit final. Pasaron el formato, el análisis, las pruebas y el APK debug. |
+| Backend CI del push a `main` · [50200305181](https://github.com/CaputP/GoPlan/actions/runs/50200305181) | `success`. Instalación desde lockfile, lint, tipos, formato y compilación aprobados. **104/104** pruebas del backend, **1/1** prueba real de PostgreSQL/PostGIS y **56/56** pruebas de migraciones, recuperación, identidad y replay. |
+| Flutter CI del push a `main` · [50200305169](https://github.com/CaputP/GoPlan/actions/runs/50200305169) | `success`. Lockfile resuelto, formato de 19 archivos con 0 cambios, análisis sin hallazgos, **48/48** pruebas y APK debug generado. El registro indica 171,6 s de compilación Gradle. |
+
+El commit `209f4f4` corrigió la sangría detectada por el primer CI Flutter del PR. El primer intento del commit corregido recibió HTTP 429 de Maven Central al resolver Kotlin durante el build Android. El segundo intento pasó con el mismo commit y los CI posteriores a la integración aprobaron ambos workflows. [Fallo de formato inicial](https://github.com/CaputP/GoPlan/actions/runs/50142983507) · [Intento final del PR](https://github.com/CaputP/GoPlan/actions/runs/50148083921)
+
+**Criterios de aceptación comprobados.** La cobertura de GP-ID-003 en D07 queda acreditada por las evidencias de QA-M1-009–021, 063, 065–067, 070 y 071. Incluye validación de JWT y claims, identidad única por proveedor y subject, sesiones opacas y digest, límites exactos de expiración, logout y concurrencia, consumo único del desafío, rollback, cuotas y aislamiento por entorno. En Flutter se acreditaron cancelación y nuevo intento, restauración contra el servidor, limpieza ante `401`, tratamiento de `403`, almacenamiento seguro y rechazo de redirecciones. QA-M1-070 queda respaldada por los dos workflows del SHA integrado. Ambos casos de QA-M1-020 pasaron también en el nuevo CI del backend. La causa exacta del fallo histórico de concurrencia conserva la salvedad documentada. [Criterios D07](design/m1/IMPLEMENTATION_BACKLOG.md#gp-id-003--google-sign-in-y-sesiones) · [Investigación QA-M1-020](#investigación-de-la-inestabilidad-de-qa-m1-020) · [QA-M1-071 en dispositivo](#qa-m1-071-en-android-físico-y-corrección-de-la-navegación)
+
+La bienvenida V2 y la identidad nativa Android cuentan con las pruebas y capturas del incremento visual. La evidencia de instalación corresponde a Información de la aplicación tras instalar el APK. La capa monocromática fue verificada en los recursos empaquetados y las capturas del lanzador muestran los iconos adaptativos a color. GP-DEC-031 limita OAuth real al desarrollo controlado. Las variantes de negocio de QA-M1-020, la reevaluación de verificaciones y QA-M1-072 corresponden a las historias posteriores. GP-ID-004–008 conservan el estado `Backlog`. G3 y G4, M0 y M1 conservan sus criterios de cierre pendientes. [Evidencia visual Android](evidence/gp-id-003/android-native/README.md) · [Plan de pruebas](design/m1/TEST_PLAN.md)
