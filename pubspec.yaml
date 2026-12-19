@@ -40,6 +40,8 @@ dependencies:
   flutter_secure_storage: 11.2.0
   flutter_svg: ^2.5.1
   go_router: ^18.1.5
+  image_picker: 1.2.4
+  path_provider: 2.1.6
 
 dev_dependencies:
   flutter_test:

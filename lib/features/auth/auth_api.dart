@@ -7,23 +7,88 @@ final sessionTokenPattern = RegExp(r'^[A-Za-z0-9_-]{43}$');
 final _challengeNoncePattern = RegExp(r'^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$');
 
 class AuthUser {
-  const AuthUser({required this.id, required this.loginEmail});
+  const AuthUser({
+    required this.id,
+    required this.loginEmail,
+    this.profileComplete = false,
+    this.googlePhotoAvailable = false,
+    this.givenNames,
+    this.familyNames,
+    this.photoRef,
+    this.universityId,
+    this.universityName,
+    this.career,
+    this.birthDate,
+    this.semester,
+    this.bio,
+    this.universityStatus = 'not_started',
+    this.ageStatus = 'not_started',
+  });
 
   factory AuthUser.fromJson(Object? value) {
     if (value
         case {
           'id': final String id,
           'administrativeStatus': 'enabled',
-          'profile': {'loginEmail': final String email},
+          'profileComplete': final bool complete,
+          'googlePhotoAvailable': final bool googlePhotoAvailable,
+          'profile': {
+            'loginEmail': final String email,
+            'givenNames': final String? givenNames,
+            'familyNames': final String? familyNames,
+            'photoRef': final String? photoRef,
+            'universityId': final String? universityId,
+            'universityName': final String? universityName,
+            'career': final String? career,
+            'birthDate': final String? birthDate,
+            'semester': final int? semester,
+            'bio': final String? bio,
+          },
+          'verifications': {
+            'university': {'effectiveStatus': final String universityStatus},
+            'age': {'effectiveStatus': final String ageStatus},
+          },
         }
         when id.isNotEmpty && email.isNotEmpty) {
-      return AuthUser(id: id, loginEmail: email);
+      return AuthUser(
+        id: id,
+        loginEmail: email,
+        profileComplete: complete,
+        googlePhotoAvailable: googlePhotoAvailable,
+        givenNames: givenNames,
+        familyNames: familyNames,
+        photoRef: photoRef,
+        universityId: universityId,
+        universityName: universityName,
+        career: career,
+        birthDate: birthDate,
+        semester: semester,
+        bio: bio,
+        universityStatus: universityStatus,
+        ageStatus: ageStatus,
+      );
     }
     throw const ApiException(ApiFailure.invalidResponse);
   }
 
   final String id;
   final String loginEmail;
+  final bool profileComplete;
+  final bool googlePhotoAvailable;
+  final String? givenNames;
+  final String? familyNames;
+  final String? photoRef;
+  final String? universityId;
+  final String? universityName;
+  final String? career;
+  final String? birthDate;
+  final int? semester;
+  final String? bio;
+  final String universityStatus;
+  final String ageStatus;
+
+  String get displayName =>
+      [givenNames, familyNames].whereType<String>().join(' ');
 }
 
 typedef AuthExchange = ({String token, AuthUser user});
@@ -35,7 +100,51 @@ abstract interface class AuthApi {
   Future<void> logout(String token);
 }
 
-class DioAuthApi implements AuthApi {
+class UniversityOption {
+  const UniversityOption({required this.id, required this.name});
+
+  final String id;
+  final String name;
+}
+
+class UniversityPage {
+  const UniversityPage({required this.items, this.nextCursor});
+
+  factory UniversityPage.fromJson(Object? json) {
+    if (json case {
+      'items': final List<Object?> items,
+      'nextCursor': final String? nextCursor,
+    }) {
+      final universities = <UniversityOption>[];
+      final ids = <String>{};
+      for (final value in items) {
+        if (value case {'id': final String id, 'name': final String name}
+            when id.isNotEmpty && name.trim().isNotEmpty && ids.add(id)) {
+          universities.add(UniversityOption(id: id, name: name));
+        } else {
+          throw const ApiException(ApiFailure.invalidResponse);
+        }
+      }
+      if (nextCursor == null || nextCursor.isNotEmpty) {
+        return UniversityPage(items: universities, nextCursor: nextCursor);
+      }
+    }
+    throw const ApiException(ApiFailure.invalidResponse);
+  }
+
+  final List<UniversityOption> items;
+  final String? nextCursor;
+}
+
+abstract interface class ProfileApi {
+  Future<AuthUser> updateProfile(String token, Map<String, Object?> patch);
+  Future<UniversityPage> universities(String token, {String? cursor});
+  Future<AuthUser> uploadPhoto(String token, Uint8List bytes, String mimeType);
+  Future<AuthUser> useGooglePhoto(String token);
+  Future<Uint8List?> readPhoto(String token);
+}
+
+class DioAuthApi implements AuthApi, ProfileApi {
   const DioAuthApi(this._dio, this._backend);
 
   final Dio _dio;
@@ -93,11 +202,77 @@ class DioAuthApi implements AuthApi {
     );
   }
 
+  @override
+  Future<AuthUser> updateProfile(
+    String token,
+    Map<String, Object?> patch,
+  ) async => AuthUser.fromJson(
+    await _request('v1/me/profile', method: 'PATCH', token: token, data: patch),
+  );
+
+  @override
+  Future<UniversityPage> universities(String token, {String? cursor}) async =>
+      UniversityPage.fromJson(
+        await _request(
+          'v1/universities',
+          method: 'GET',
+          token: token,
+          queryParameters: {'limit': '20', 'cursor': ?cursor},
+        ),
+      );
+
+  @override
+  Future<AuthUser> uploadPhoto(
+    String token,
+    Uint8List bytes,
+    String mimeType,
+  ) async => AuthUser.fromJson(
+    await _request(
+      'v1/me/profile/photo',
+      method: 'PUT',
+      token: token,
+      data: bytes,
+      contentType: mimeType,
+    ),
+  );
+
+  @override
+  Future<AuthUser> useGooglePhoto(String token) async => AuthUser.fromJson(
+    await _request('v1/me/profile/photo/google', method: 'POST', token: token),
+  );
+
+  @override
+  Future<Uint8List?> readPhoto(String token) async {
+    try {
+      final data = await _request(
+        'v1/me/profile/photo',
+        method: 'GET',
+        token: token,
+        responseType: ResponseType.bytes,
+      );
+      if (data is List<int> &&
+          data.length >= 3 &&
+          data.length <= 1024 * 1024 &&
+          data[0] == 0xff &&
+          data[1] == 0xd8 &&
+          data[2] == 0xff) {
+        return Uint8List.fromList(data);
+      }
+      throw const ApiException(ApiFailure.invalidResponse);
+    } on ApiException catch (error) {
+      if (error.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
   Future<Object?> _request(
     String path, {
     required String method,
-    Map<String, String>? data,
+    Object? data,
     String? token,
+    Map<String, Object?>? queryParameters,
+    String? contentType,
+    ResponseType? responseType,
     int expectedStatus = 200,
   }) async {
     // Dio's browser transport follows redirects through XMLHttpRequest.
@@ -108,11 +283,16 @@ class DioAuthApi implements AuthApi {
     try {
       // Fixed relative paths always resolve against the configured GoPlan API.
       // Credentials are request-local and redirects are refused for this flow.
+      final target = _backend.resolve(path);
       final response = await _dio.requestUri<Object?>(
-        _backend.resolve(path),
+        queryParameters == null
+            ? target
+            : target.replace(queryParameters: queryParameters),
         data: data,
         options: Options(
           method: method,
+          contentType: contentType,
+          responseType: responseType,
           followRedirects: false,
           maxRedirects: 0,
           headers: {if (token != null) 'Authorization': 'Bearer $token'},

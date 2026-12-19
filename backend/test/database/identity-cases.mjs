@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
+import sharp from 'sharp';
 import { IdentityRepository } from '../../dist/identity/identity.repository.js';
 import {
   IdentityStore,
@@ -481,7 +482,7 @@ export async function testIdentityCases(
       const {
         rows: [university],
       } = await admin.query(
-        `INSERT INTO goplan_data.universities (name, code, enabled) VALUES ('Universidad sintética', 'QA-ID', true)
+        `INSERT INTO goplan_data.universities (name, code, enabled, synthetic) VALUES ('Universidad sintética', 'QA-ID', true, true)
        RETURNING id`,
       );
       const domain = 'qa-university.example.invalid';
@@ -502,11 +503,22 @@ export async function testIdentityCases(
       const userId = await accounts.resolveGoogleAccount(
         claims('no-verifications'),
       );
+      const bytes = await sharp({
+        create: { width: 10, height: 10, channels: 3, background: '#123456' },
+      })
+        .jpeg()
+        .toBuffer();
+      const {
+        rows: [photo],
+      } = await admin.query(
+        "INSERT INTO goplan_data.profile_photos (user_id, content, source) VALUES ($1, $2, 'custom') RETURNING id",
+        [userId, bytes],
+      );
       assert.equal(
         await accounts.saveProfile(userId, {
           givenNames: 'QA',
           familyNames: 'Sintético',
-          photoRef: 'synthetic:qa-avatar',
+          photoRef: 'photo:' + photo.id,
           universityId: university.id,
           career: 'Carrera sintética',
           birthDate: '2000-01-01',

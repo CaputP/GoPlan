@@ -1,16 +1,16 @@
 import 'reflect-metadata';
 import type { INestApplication, NestApplicationOptions } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { NodeAdapter } from '@nestjs/platform-node';
 import { AppModule } from './app.module';
 import { readDatabaseEnv } from './database/database.config';
+import { createHttpAdapter } from './auth/profile-transport';
 
 export async function createApp(
   options: NestApplicationOptions = {},
 ): Promise<INestApplication> {
   // Validate the database environment before Nest creates providers or opens sockets.
   readDatabaseEnv(process.env);
-  const app = await NestFactory.create(AppModule, new NodeAdapter(), {
+  const app = await NestFactory.create(AppModule, createHttpAdapter(), {
     abortOnError: false,
     ...options,
     rawBody: true,

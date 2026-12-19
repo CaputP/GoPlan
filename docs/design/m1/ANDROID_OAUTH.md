@@ -278,6 +278,29 @@ try {
 3. Registra SHA de código, versión Android y Play Services, huellas públicas del APK, fecha y resultado por paso. Captura únicamente estados redactados y códigos HTTP. Mantén fuera de logs, Git y evidencias los ID tokens, Bearer, verificadores, nonces, correos, `sub`, contraseñas y cuerpos HTTP completos.
 4. Detén Flutter y el backend. En la terminal 1 ejecuta `$env:GOOGLE_OAUTH_ENABLED = 'false'` y luego `docker @qaCompose down`. El volumen dedicado puede contener datos de la cuenta de prueba y queda sujeto a la retención acordada con Dirección. Cierra las terminales dedicadas para descartar las variables y conserva la evidencia redactada fuera de CI. [ADR-0012](../../adr/ADR-0012-proteccion-replay-oauth.md)
 
+## Regresión física de GP-ID-004
+
+Usa la cuenta de prueba autorizada, el procedimiento de obtención de `sub` anterior y un proyecto Compose nuevo. Después de aprovisionar los roles y aplicar todas las migraciones, comprueba que el catálogo contiene las tres universidades sintéticas habilitadas y la deshabilitada. El backend de desarrollo y la sesión Google controlada utilizan la lista de un único subject autorizado.
+
+Compila desde la entrada habitual de Flutter y con los Client ID configurados localmente. Para un teléfono ARM64:
+
+```powershell
+flutter pub get --enforce-lockfile
+flutter build apk --debug --no-pub --target-platform=android-arm64 --dart-define=APP_ENV=development --dart-define=API_BASE_URL=http://localhost:3000 --dart-define=GOOGLE_OAUTH_ENABLED=true "--dart-define=GOOGLE_OAUTH_WEB_CLIENT_ID=$webClientId"
+adb -s $device install -r build/app/outputs/flutter-apk/app-debug.apk
+adb -s $device reverse --no-rebind tcp:3000 tcp:3000
+```
+
+La variante APK debug normal conserva el certificado autorizado y la actividad de Credential Manager. La variante de captura `test/fixtures/profile_preview.dart` queda reservada a selección y UI sintéticas del emulador. Verifica la huella SHA-1 del APK y conserva un APK normal de OAuth deshabilitado para reinstalarlo al finalizar la sesión.
+
+1. Comprueba el icono y splash al lanzar la app, bienvenida, cancelación de Credential Manager y acceso mediante la cuenta aprobada. El servidor debe crear una identidad y una sesión. Confirma visualmente la presencia o ausencia de ambos nombres prellenados; registra solo los indicadores booleanos, nunca sus valores originales.
+2. Importa la fotografía Google si es una imagen de prueba autorizada y el candidato está disponible. Selecciona después un JPEG sintético propio de la galería y comprueba el guardado. Registra únicamente el número de fotos y su tipo de origen, y la confirmación del operador.
+3. Sustituye los nombres de perfil por `Alex QA` y `Ejemplo QA`, declara `2000-05-20` como nacimiento ficticio y guarda avance antes de seleccionar universidad. Reinicia el proceso Android y confirma la recuperación del registro y de la misma sesión.
+4. Selecciona `Universidad Sintética A`, escribe `Ingenieria de Sistemas` como carrera de prueba y guarda. Comprueba que las verificaciones siguen sin iniciarse y las capacidades sociales se deniegan según los contratos del backend. Edita la carrera a `Ingenieria de Software` y confirma su persistencia después de reiniciar GoPlan.
+5. Cierra sesión, confirma su revocación mediante conteos y vuelve a iniciar sesión con la misma cuenta. Comprueba una sola identidad, dos sesiones (una revocada), nombres editados, foto propia y carrera conservados. Finaliza con logout y comprueba ambas sesiones revocadas.
+
+El estado de la base se consulta mediante agregados booleanos y conteos con el administrador local de QA. Las evidencias visuales se obtienen de bienvenida y de los perfiles con todos los campos visibles sintéticos, en memoria, con las barras del sistema redactadas antes de escribir PNG. Al finalizar, detén NestJS, retira el reenvío ADB reservado, reinstala el APK de OAuth deshabilitado y detén el proyecto Compose dedicado conservando su volumen conforme al procedimiento de retención. Registra resultados en PROJECT_STATUS y en la evidencia de GP-ID-004; la historia permanece en Review hasta su revisión e integración.
+
 ## Firma según el canal de instalación
 
 | Canal | Certificado aplicable |

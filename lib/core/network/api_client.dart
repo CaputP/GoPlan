@@ -10,7 +10,12 @@ enum ApiFailure {
 }
 
 class ApiException implements Exception {
-  const ApiException(this.failure, {this.statusCode, this.retryAfter});
+  const ApiException(
+    this.failure, {
+    this.statusCode,
+    this.retryAfter,
+    this.fieldErrors = const {},
+  });
 
   factory ApiException.fromDio(DioException error) => switch (error.type) {
     DioExceptionType.connectionTimeout ||
@@ -32,6 +37,16 @@ class ApiException implements Exception {
     final seconds = values != null && values.length == 1
         ? int.tryParse(values.single)
         : null;
+    final fieldErrors = <String, String>{};
+    if (response?.data case {'error': {'fields': final List<Object?> fields}}) {
+      for (final field in fields) {
+        if (field case {'field': final String name, 'code': final String code}
+            when RegExp(r'^[A-Za-z][A-Za-z0-9]{0,63}$').hasMatch(name) &&
+                RegExp(r'^[A-Z][A-Z_0-9]{0,63}$').hasMatch(code)) {
+          fieldErrors[name] = code;
+        }
+      }
+    }
     return ApiException(
       ApiFailure.http,
       statusCode: status,
@@ -42,12 +57,14 @@ class ApiException implements Exception {
               seconds <= 2147483647
           ? Duration(seconds: seconds)
           : null,
+      fieldErrors: Map.unmodifiable(fieldErrors),
     );
   }
 
   final ApiFailure failure;
   final int? statusCode;
   final Duration? retryAfter;
+  final Map<String, String> fieldErrors;
 
   String get message => switch (failure) {
     ApiFailure.timeout => 'El servicio tardó demasiado en responder.',

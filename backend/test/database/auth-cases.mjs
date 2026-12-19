@@ -10,7 +10,6 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { formatWithOptions } from 'node:util';
 import { Module } from '@nestjs/common';
 import { APP_FILTER, NestFactory } from '@nestjs/core';
-import { NodeAdapter } from '@nestjs/platform-node';
 import {
   AuthController,
   AuthTransportFilter,
@@ -25,6 +24,8 @@ import {
 import { IdentityModule } from '../../dist/identity/identity.module.js';
 import { SessionRepository } from '../../dist/identity/session.repository.js';
 import { queueBehindLock } from './identity-cases.mjs';
+import { createHttpAdapter } from '../../dist/auth/profile-transport.js';
+import { testProfileCases } from './profile-cases.mjs';
 
 const webId = 'fixture-web.apps.googleusercontent.com';
 const androidId = 'fixture-android.apps.googleusercontent.com';
@@ -87,11 +88,15 @@ export async function testAuthCases(
   const appLogs = [];
   const log = (...args) =>
     appLogs.push(formatWithOptions({ colors: false, depth: 4 }, ...args));
-  const app = await NestFactory.create(SyntheticAuthModule, new NodeAdapter(), {
-    logger: { log, error: log, warn: log, debug: log, verbose: log },
-    rawBody: true,
-    abortOnError: false,
-  });
+  const app = await NestFactory.create(
+    SyntheticAuthModule,
+    createHttpAdapter(),
+    {
+      logger: { log, error: log, warn: log, debug: log, verbose: log },
+      rawBody: true,
+      abortOnError: false,
+    },
+  );
   t.after(() => app.close());
   await app.listen(0, '127.0.0.1');
   const base = await app.getUrl();
@@ -283,12 +288,14 @@ export async function testAuthCases(
       assert.equal(/^[A-Za-z0-9_-]{43}$/.test(session.accessToken), true);
       assert.equal(session.me.administrativeStatus, 'enabled');
       assert.equal(session.me.profileComplete, false);
+      assert.equal(session.me.googlePhotoAvailable, false);
       assert.deepEqual(session.me.profile, {
         givenNames: null,
         familyNames: null,
         loginEmail: 'identity@example.invalid',
         photoRef: null,
         universityId: null,
+        universityName: null,
         career: null,
         birthDate: null,
         semester: null,
@@ -463,8 +470,12 @@ export async function testAuthCases(
     'QA-M1-012 concurrent distinct challenges retain one account and distinct sessions',
     async () => {
       const before = await totalIdentities();
-      const firstAttempt = await prepareLogin('concurrent');
-      const secondAttempt = await prepareLogin('concurrent');
+      const firstAttempt = await prepareLogin('concurrent', {
+        given_name: 'Nombre sintético',
+      });
+      const secondAttempt = await prepareLogin('concurrent', {
+        family_name: 'Apellido sintético',
+      });
       assert.notEqual(firstAttempt.nonce, secondAttempt.nonce);
       const [firstResponse, secondResponse] = await queueBehindLock(
         admin,
@@ -484,6 +495,11 @@ export async function testAuthCases(
       assert.equal(first.me.id, second.me.id);
       assert.equal(first.accessToken !== second.accessToken, true);
       assert.equal(await totalIdentities(), before + 1);
+      const profile = await me(first.accessToken);
+      assert.equal(profile.status, 200);
+      const own = await profile.json();
+      assert.equal(own.profile.givenNames, 'Nombre sintético');
+      assert.equal(own.profile.familyNames, 'Apellido sintético');
       const { rows } = await admin.query(
         `SELECT (SELECT count(*) FROM goplan_data.users u
                  WHERE NOT EXISTS (SELECT FROM goplan_data.google_identities i WHERE i.user_id = u.id))::int AS orphan,
@@ -598,7 +614,10 @@ export async function testAuthCases(
     'QA-M1-021 failed session insert rolls back challenge consumption and account creation',
     async () => {
       const before = await identityCounts();
-      const attempt = await prepareLogin('challenge-rollback');
+      const attempt = await prepareLogin('challenge-rollback', {
+        given_name: 'Nombre sintético',
+        family_name: 'Apellido sintético',
+      });
       const stored = await findChallenge(attempt.nonce);
       await admin.query(`
         ALTER TABLE goplan_data.sessions
@@ -625,7 +644,7 @@ export async function testAuthCases(
       assert.deepEqual(await identityCounts(), {
         users: before.users + 1,
         identities: before.identities + 1,
-        profiles: before.profiles,
+        profiles: before.profiles + 1,
         sessions: before.sessions + 1,
       });
     },
@@ -1022,4 +1041,12 @@ export async function testAuthCases(
       await errorCode(await me(session.accessToken), 401, 'SESSION_INVALID');
     },
   );
+  await testProfileCases(t, {
+    admin,
+    application,
+    request,
+    exchange,
+    me,
+    logout,
+  });
 }

@@ -6,7 +6,9 @@ import {
   HttpCode,
   HttpException,
   Inject,
+  Patch,
   Post,
+  Put,
   Req,
   Res,
 } from '@nestjs/common';
@@ -16,9 +18,22 @@ import type { NodeRequest, NodeResponse } from '@nestjs/platform-node';
 import { randomUUID } from 'node:crypto';
 import { IdentityUnavailableError } from '../identity/identity-store';
 import { isSessionToken } from '../identity/session.repository';
+import {
+  InvalidUniversityCursor,
+  parseProfileChanges,
+  parseUniversityPage,
+  ProfilePhotoConflict,
+  ProfilePhotoNotFound,
+  ProfileValidationError,
+} from '../identity/profile-validation';
 import { AuthService } from './auth.service';
 import { GoogleAuthRateLimited } from './google-challenge.repository';
 import { isGoogleProof } from './google-proof';
+import {
+  InvalidProfilePhoto,
+  GoogleProfilePhotoUnavailable,
+} from './profile-photo';
+import { maxPhotoBodyBytes, photoContentType } from './profile-transport';
 import {
   GoogleAuthDisabled,
   GoogleVerificationUnavailable,
@@ -32,16 +47,54 @@ const oneMember = new RegExp(String.raw`^\s*\{\s*${stringMember}\s*\}\s*$`);
 const twoMembers = new RegExp(
   String.raw`^\s*\{\s*${stringMember}\s*,\s*${stringMember}\s*\}\s*$`,
 );
+const jsonString = String.raw`"(?:[^"\\]|\\.)*"`;
+const primitive = String.raw`(?:${jsonString}|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|null|true|false)`;
+const profileMember = String.raw`(${jsonString})\s*:\s*${primitive}`;
+const profileObject = new RegExp(
+  String.raw`^\s*\{\s*${profileMember}(?:\s*,\s*${profileMember})*\s*\}\s*$`,
+);
 
 function authError(
   status: number,
   code: string,
   message: string,
+  fields?: readonly { field: string; code: string }[],
 ): HttpException {
   return new HttpException(
-    { error: { code, message, requestId: randomUUID() } },
+    {
+      error: {
+        code,
+        message,
+        requestId: randomUUID(),
+        ...(fields ? { fields } : {}),
+      },
+    },
     status,
   );
+}
+
+function profileBody(request: NodeRequest) {
+  assertNoQuery(request);
+  if (
+    (request.headersDistinct['content-type']?.length ?? 0) > 1 ||
+    !/^application\/json(?:\s*;|$)/i.test(request.headers['content-type'] ?? '')
+  )
+    throw authError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Se requiere JSON.');
+  const raw = request.rawBody;
+  if (raw && raw.length > maxBodyBytes)
+    throw authError(
+      413,
+      'PAYLOAD_TOO_LARGE',
+      'La solicitud excede el tamaño permitido.',
+    );
+  const text = raw?.toString('utf8') ?? '';
+  if (!profileObject.test(text)) throw invalidRequest();
+  const keys = Array.from(
+    text.matchAll(new RegExp(profileMember, 'g')),
+    (match) => JSON.parse(match[1]) as string,
+  );
+  if (new Set(keys).size !== keys.length) throw invalidRequest();
+  return parseProfileChanges(request.body);
 }
 
 function invalidRequest() {
@@ -106,6 +159,31 @@ function invalidSession() {
 
 function toHttpError(error: unknown, response?: NodeResponse): HttpException {
   if (error instanceof HttpException) return error;
+  if (error instanceof ProfileValidationError)
+    return authError(
+      400,
+      'VALIDATION_ERROR',
+      'Revisa los datos ingresados.',
+      error.field ? [{ field: error.field, code: error.fieldCode }] : undefined,
+    );
+  if (error instanceof InvalidUniversityCursor)
+    return authError(
+      400,
+      'INVALID_CURSOR',
+      'El cursor del catálogo no es válido.',
+    );
+  if (error instanceof InvalidProfilePhoto)
+    return authError(400, 'VALIDATION_ERROR', 'La fotografía no es válida.', [
+      { field: 'photoRef', code: 'INVALID_PHOTO' },
+    ]);
+  if (error instanceof ProfilePhotoNotFound)
+    return authError(404, 'NOT_FOUND', 'La fotografía no está disponible.');
+  if (error instanceof ProfilePhotoConflict)
+    return authError(
+      409,
+      'PROFILE_CHANGED',
+      'La fotografía cambió. Vuelve a intentarlo.',
+    );
   if (error instanceof GoogleAuthRateLimited) {
     response?.setHeader('Retry-After', error.retryAfterSeconds.toString());
     return authError(
@@ -130,7 +208,8 @@ function toHttpError(error: unknown, response?: NodeResponse): HttpException {
   }
   if (
     error instanceof IdentityUnavailableError ||
-    error instanceof GoogleVerificationUnavailable
+    error instanceof GoogleVerificationUnavailable ||
+    error instanceof GoogleProfilePhotoUnavailable
   ) {
     return authError(
       503,
@@ -151,7 +230,11 @@ export class AuthTransportFilter extends BaseExceptionFilter {
       path !== '/v1/auth/google' &&
       path !== '/v1/auth/google/challenge' &&
       path !== '/v1/auth/logout' &&
-      path !== '/v1/me'
+      path !== '/v1/me' &&
+      path !== '/v1/me/profile' &&
+      path !== '/v1/me/profile/photo' &&
+      path !== '/v1/me/profile/photo/google' &&
+      path !== '/v1/universities'
     ) {
       super.catch(error, host);
       return;
@@ -189,7 +272,11 @@ export class AuthTransportFilter extends BaseExceptionFilter {
                 'La solicitud excede el tamaño permitido.',
               )
             : status === 415
-              ? authError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Se requiere JSON.')
+              ? authError(
+                  415,
+                  'UNSUPPORTED_MEDIA_TYPE',
+                  'El tipo de contenido no está admitido.',
+                )
               : toHttpError(undefined);
     super.catch(failure, host);
   }
@@ -288,5 +375,123 @@ export class AuthController {
         response.setHeader('WWW-Authenticate', 'Bearer');
       throw failure;
     }
+  }
+
+  @Patch('me/profile')
+  @Header('Cache-Control', 'no-store')
+  async patchProfile(
+    @Req() request: NodeRequest,
+    @Res({ passthrough: true }) response: NodeResponse,
+  ) {
+    try {
+      const token = bearer(request);
+      const changes = profileBody(request);
+      const profile = await this.auth.patchProfile(token, changes);
+      if (!profile) throw invalidSession();
+      return profile;
+    } catch (error) {
+      throw this.protectedError(error, response);
+    }
+  }
+
+  @Get('universities')
+  @Header('Cache-Control', 'no-store')
+  async universities(
+    @Req() request: NodeRequest,
+    @Res({ passthrough: true }) response: NodeResponse,
+  ) {
+    try {
+      assertEmptyBody(request);
+      const token = bearer(request);
+      const page = await this.auth.universities(
+        token,
+        parseUniversityPage(request.query),
+      );
+      if (!page) throw invalidSession();
+      return page;
+    } catch (error) {
+      throw this.protectedError(error, response);
+    }
+  }
+
+  @Put('me/profile/photo')
+  @Header('Cache-Control', 'no-store')
+  async uploadPhoto(
+    @Req() request: NodeRequest,
+    @Res({ passthrough: true }) response: NodeResponse,
+  ) {
+    try {
+      assertNoQuery(request);
+      const token = bearer(request);
+      const contentType = photoContentType(request.headers['content-type']);
+      if (
+        !contentType ||
+        (request.headersDistinct['content-type']?.length ?? 0) > 1
+      )
+        throw authError(
+          415,
+          'UNSUPPORTED_MEDIA_TYPE',
+          'Se requiere una imagen JPEG, PNG o WebP.',
+        );
+      if (!Buffer.isBuffer(request.body) || !request.body.length)
+        throw new InvalidProfilePhoto();
+      if (request.body.length > maxPhotoBodyBytes)
+        throw authError(
+          413,
+          'PAYLOAD_TOO_LARGE',
+          'La fotografía excede el tamaño permitido.',
+        );
+      const profile = await this.auth.uploadPhoto(
+        token,
+        request.body,
+        contentType,
+      );
+      if (!profile) throw invalidSession();
+      return profile;
+    } catch (error) {
+      throw this.protectedError(error, response);
+    }
+  }
+
+  @Post('me/profile/photo/google')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  async googlePhoto(
+    @Req() request: NodeRequest,
+    @Res({ passthrough: true }) response: NodeResponse,
+  ) {
+    try {
+      assertNoQuery(request);
+      assertEmptyBody(request);
+      const profile = await this.auth.useGooglePhoto(bearer(request));
+      if (!profile) throw invalidSession();
+      return profile;
+    } catch (error) {
+      throw this.protectedError(error, response);
+    }
+  }
+
+  @Get('me/profile/photo')
+  @Header('Cache-Control', 'no-store')
+  async photo(@Req() request: NodeRequest, @Res() response: NodeResponse) {
+    try {
+      assertNoQuery(request);
+      assertEmptyBody(request);
+      const bytes = await this.auth.readPhoto(bearer(request));
+      if (!bytes) throw invalidSession();
+      response.setHeader('Content-Type', 'image/jpeg');
+      response.setHeader('Content-Length', bytes.length);
+      response.setHeader('X-Content-Type-Options', 'nosniff');
+      response.end(bytes);
+    } catch (error) {
+      throw this.protectedError(error, response);
+    }
+  }
+
+  private protectedError(error: unknown, response: NodeResponse) {
+    const failure = toHttpError(error);
+    if (failure.getStatus() === 401)
+      response.setHeader('WWW-Authenticate', 'Bearer');
+    return failure;
   }
 }
