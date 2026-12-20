@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpException,
   Inject,
+  Param,
   Patch,
   Post,
   Put,
@@ -17,6 +18,8 @@ import { BaseExceptionFilter } from '@nestjs/core';
 import type { NodeRequest, NodeResponse } from '@nestjs/platform-node';
 import { randomUUID } from 'node:crypto';
 import { IdentityUnavailableError } from '../identity/identity-store';
+import { UniversityVerificationService } from '../university-verification/university-verification.service';
+import { UniversityVerificationError } from '../university-verification/verification-errors';
 import { isSessionToken } from '../identity/session.repository';
 import {
   InvalidUniversityCursor,
@@ -44,6 +47,9 @@ const maxBodyBytes = 32 * 1024;
 // Count the members in the raw object so duplicate keys cannot be lost in JSON decoding.
 const stringMember = String.raw`"(?:[^"\\]|\\.)*"\s*:\s*"(?:[^"\\]|\\.)*"`;
 const oneMember = new RegExp(String.raw`^\s*\{\s*${stringMember}\s*\}\s*$`);
+const noMembers = /^\s*\{\s*\}\s*$/;
+const uuidPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const twoMembers = new RegExp(
   String.raw`^\s*\{\s*${stringMember}\s*,\s*${stringMember}\s*\}\s*$`,
 );
@@ -133,6 +139,12 @@ function googleBody(request: NodeRequest, allowedShape: RegExp) {
   return request.body as Record<string, unknown> | undefined;
 }
 
+function verificationBody(request: NodeRequest, allowedShape: RegExp) {
+  if ((request.headersDistinct['content-type']?.length ?? 0) > 1)
+    throw authError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Se requiere JSON.');
+  return googleBody(request, allowedShape);
+}
+
 function socketSource(request: NodeRequest): string {
   const address = request.socket.remoteAddress;
   return address?.replace(/^::ffff:/, '') ?? '';
@@ -159,6 +171,32 @@ function invalidSession() {
 
 function toHttpError(error: unknown, response?: NodeResponse): HttpException {
   if (error instanceof HttpException) return error;
+  if (error instanceof UniversityVerificationError) {
+    if (error.retryAfterSeconds !== undefined)
+      response?.setHeader('Retry-After', error.retryAfterSeconds.toString());
+    const messages: Record<string, string> = {
+      VALIDATION_ERROR: 'Revisa los datos ingresados.',
+      DOMAIN_NOT_ELIGIBLE:
+        'El dominio no está habilitado para esta universidad.',
+      PROFILE_INCOMPLETE:
+        'Completa tu perfil antes de solicitar la verificación.',
+      VERIFICATION_PENDING: 'Ya tienes una solicitud pendiente.',
+      INVALID_TRANSITION:
+        'La operación no está disponible en el estado actual.',
+      CHALLENGE_UNAVAILABLE: 'El código ya no está disponible.',
+      INVALID_CODE: 'El código no es válido.',
+      NOT_FOUND: 'El recurso no está disponible.',
+      PROFILE_CHANGED: 'Tu perfil cambió. Actualiza los datos.',
+      UNIVERSITY_PROOF_REQUIRES_REVIEW: 'La verificación requiere revisión.',
+      RATE_LIMITED: 'Espera antes de volver a intentar.',
+      SERVICE_UNAVAILABLE: 'El servicio no está disponible.',
+    };
+    return authError(
+      error.status,
+      error.code,
+      messages[error.code] ?? 'No se pudo completar la operación.',
+    );
+  }
   if (error instanceof ProfileValidationError)
     return authError(
       400,
@@ -234,7 +272,13 @@ export class AuthTransportFilter extends BaseExceptionFilter {
       path !== '/v1/me/profile' &&
       path !== '/v1/me/profile/photo' &&
       path !== '/v1/me/profile/photo/google' &&
-      path !== '/v1/universities'
+      path !== '/v1/universities' &&
+      path !== '/v1/me/verifications' &&
+      path !== '/v1/verifications/university/challenges' &&
+      path !== '/v1/verifications/university/manual' &&
+      !/^\/v1\/verifications\/university\/challenges\/[^/]+\/confirm$/.test(
+        path ?? '',
+      )
     ) {
       super.catch(error, host);
       return;
@@ -284,7 +328,11 @@ export class AuthTransportFilter extends BaseExceptionFilter {
 
 @Controller('v1')
 export class AuthController {
-  constructor(@Inject(AuthService) private readonly auth: AuthService) {}
+  constructor(
+    @Inject(AuthService) private readonly auth: AuthService,
+    @Inject(UniversityVerificationService)
+    private readonly verification: UniversityVerificationService,
+  ) {}
 
   @Post('auth/google/challenge')
   @HttpCode(201)
@@ -374,6 +422,96 @@ export class AuthController {
       if (failure.getStatus() === 401)
         response.setHeader('WWW-Authenticate', 'Bearer');
       throw failure;
+    }
+  }
+
+  @Get('me/verifications')
+  @Header('Cache-Control', 'no-store')
+  async verifications(
+    @Req() request: NodeRequest,
+    @Res({ passthrough: true }) response: NodeResponse,
+  ) {
+    try {
+      assertNoQuery(request);
+      assertEmptyBody(request);
+      const result = await this.verification.getSummary(bearer(request));
+      if (!result) throw invalidSession();
+      return result;
+    } catch (error) {
+      throw this.protectedError(error, response);
+    }
+  }
+
+  @Post('verifications/university/challenges')
+  @HttpCode(202)
+  @Header('Cache-Control', 'no-store')
+  async universityChallenge(
+    @Req() request: NodeRequest,
+    @Res({ passthrough: true }) response: NodeResponse,
+  ) {
+    try {
+      const token = bearer(request);
+      const payload = verificationBody(request, oneMember);
+      if (typeof payload?.institutionalEmail !== 'string')
+        throw invalidRequest();
+      const result = await this.verification.issueChallenge(
+        token,
+        payload.institutionalEmail,
+        socketSource(request),
+      );
+      if (!result) throw invalidSession();
+      return result;
+    } catch (error) {
+      throw this.protectedError(error, response);
+    }
+  }
+
+  @Post('verifications/university/challenges/:id/confirm')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  async confirmUniversityChallenge(
+    @Param('id') id: string,
+    @Req() request: NodeRequest,
+    @Res({ passthrough: true }) response: NodeResponse,
+  ) {
+    try {
+      const token = bearer(request);
+      const payload = verificationBody(request, oneMember);
+      if (typeof payload?.code !== 'string' || !/^\d{6}$/.test(payload.code))
+        throw invalidRequest();
+      if (!uuidPattern.test(id))
+        throw authError(404, 'NOT_FOUND', 'El recurso no está disponible.');
+      const result = await this.verification.confirmChallenge(
+        token,
+        id,
+        payload.code,
+        socketSource(request),
+      );
+      if (!result) throw invalidSession();
+      return result;
+    } catch (error) {
+      throw this.protectedError(error, response);
+    }
+  }
+
+  @Post('verifications/university/manual')
+  @HttpCode(201)
+  @Header('Cache-Control', 'no-store')
+  async universityManual(
+    @Req() request: NodeRequest,
+    @Res({ passthrough: true }) response: NodeResponse,
+  ) {
+    try {
+      const token = bearer(request);
+      verificationBody(request, noMembers);
+      const result = await this.verification.manual(
+        token,
+        socketSource(request),
+      );
+      if (!result) throw invalidSession();
+      return result;
+    } catch (error) {
+      throw this.protectedError(error, response);
     }
   }
 
@@ -489,7 +627,7 @@ export class AuthController {
   }
 
   private protectedError(error: unknown, response: NodeResponse) {
-    const failure = toHttpError(error);
+    const failure = toHttpError(error, response);
     if (failure.getStatus() === 401)
       response.setHeader('WWW-Authenticate', 'Bearer');
     return failure;

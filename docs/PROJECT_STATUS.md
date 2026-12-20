@@ -1,6 +1,6 @@
 # Estado de GoPlan
 
-Última actualización del 18 de diciembre de 2026 en `CaputP/GoPlan`.
+Última actualización del 20 de diciembre de 2026 en `CaputP/GoPlan`.
 
 ## M0 · Base técnica
 
@@ -196,7 +196,7 @@ La base se recuperó en el mismo contenedor. NestJS y la app se mantuvieron en e
 
 La consolidación propone D03–D07 para G0 y registra los ADR-0010 y ADR-0011 ya ratificados por Dirección. D06 contiene 72 casos diseñados de M1 con estado `Not Run`. La matriz conserva `REF-01` a `REF-10` y `REQ-Q01` a `REQ-Q05`. Permanecen abiertos los detalles de diseño y operación y la especificación de M2 a M7. [Diseño de M1](design/m1/README.md) · [Matriz de decisiones](requirements/DECISION_MATRIX.md)
 
-**M0 y M1 siguen abiertos.** GP-TECH-001 conserva el trabajo de contratos y validación técnica. GP-ID-001 conserva sus dependencias de GP-REQ-001 y GP-TECH-001. G1 está cerrada tras la integración de GP-DB-002. G2 habilitó GP-ID-002 exclusivamente con datos sintéticos. GP-ID-003 está `Done` tras la integración en `main`, CI exitosos y regresión física del APK actualizado. GP-ID-004 conserva `Review` con validación física controlada y datos de prueba. GP-ID-005–008 permanecen en `Backlog`. G3 depende de la validación sintética y G4 sigue bloqueada para operar con datos reales. [Integración del PR #14](#integración-del-pr-14-y-regresión-física) · [Puertas G0–G4](design/m1/IMPLEMENTATION_BACKLOG.md#4-puertas-de-aprobación)
+**M0 y M1 siguen abiertos.** GP-TECH-001 conserva el trabajo de contratos y validación técnica. GP-ID-001 conserva sus dependencias de GP-REQ-001 y GP-TECH-001. G1 está cerrada tras la integración de GP-DB-002. G2 habilitó GP-ID-002 exclusivamente con datos sintéticos. GP-ID-003 está `Done` tras la integración en `main`, CI exitosos y regresión física del APK actualizado. GP-ID-004 está `Done` tras validación física controlada, integración del PR #15 y CI exitosos. Dirección autoriza GP-ID-005 con datos sintéticos y GP-ID-006–008 permanecen en `Backlog`. G3 depende de la validación sintética y G4 sigue bloqueada para operar con datos reales. [Integración del PR #15](#integración-del-pr-15) · [Puertas G0–G4](design/m1/IMPLEMENTATION_BACKLOG.md#4-puertas-de-aprobación)
 
 ## GP-DB-002
 
@@ -481,7 +481,7 @@ Durante la preparación de GP-ID-004, Dirección indicó que la regresión físi
 
 ## GP-ID-004 · Perfil y catálogo universitario
 
-Estado `Review`. Rama `feature/GP-ID-004-profile`, iniciada en `822abed6303f270b71fa0aa9b564d18848b206be` (merge del PR #14). Decisiones aprobadas [GP-DEC-035–039](DECISIONS.md#decisiones-aprobadas-para-gp-id-004). Dirección acepta la estrategia técnica de almacenamiento de [ADR-0013](adr/ADR-0013-fotografias-privadas-perfil.md) para el MVP.
+Estado `Done`. Rama `feature/GP-ID-004-profile`, iniciada en `822abed6303f270b71fa0aa9b564d18848b206be` (merge del PR #14), integrada en el [PR #15](https://github.com/CaputP/GoPlan/pull/15). Decisiones aprobadas [GP-DEC-035–039](DECISIONS.md#decisiones-aprobadas-para-gp-id-004). Dirección acepta la estrategia técnica de almacenamiento de [ADR-0013](adr/ADR-0013-fotografias-privadas-perfil.md) para el MVP.
 
 - PostgreSQL: migración versionada para candidato de fotografía Google, fotos privadas normalizadas y catálogo sintético. Tres universidades de ejemplo habilitadas y una deshabilitada, sin dominios institucionales reales. El catálogo sintético solo se ofrece en desarrollo y pruebas.
 - NestJS: `GET /v1/me`, `PATCH /v1/me/profile`, `GET /v1/universities` y recursos privados de fotografía descritos en [D05 §6](design/m1/API_CONTRACTS.md#6-perfil-y-universidades). Las escrituras de perfil se limitan al titular autenticado; completitud calculada en servidor y elegibilidad social denegada. Los mecanismos de OAuth, nonce y sesión conservan su contrato.
@@ -494,7 +494,7 @@ El 18/12/2026 pasaron `npm ci --no-audit --no-fund`, lint, typecheck, formato ba
 
 Para Flutter pasaron formato Dart (24 archivos, 0 cambios), análisis estático sin hallazgos, 53/53 pruebas y `flutter build apk --debug --no-pub` después de aplicar el acento V2 de perfil. La composición de pruebas para inspección Android también compiló. Se verificaron A02, A03, D01 y D02 en Android 9 a 320, 390 y 480 dp con 22 capturas nativas, incluida la bienvenida y la selección de un JPEG sintético mediante el selector del sistema. La selección y confirmación de foto usaron la API de pruebas, y se comprobó por separado la persistencia con PostgreSQL real. El APK normal queda disponible en la ruta habitual. La nueva migración conserva su checksum y los cinco IDs GP-DEC-035–039 aparecen una sola vez en el registro de decisiones.
 
-[Comandos, resultados, correspondencia QA-M1-022–029/064/070 y evidencia Android](evidence/gp-id-004/README.md). QA-M1-027 y QA-M1-029 conservan sus variantes diferidas de verificaciones. La evidencia de CI del nuevo commit se obtendrá en el PR. El catálogo universitario real y la política de retención de fotos requieren revisión antes de una operación con datos reales. GP-ID-003 está `Done` tras su regresión física confirmada. M0/M1 siguen abiertos.
+[Comandos, resultados, correspondencia QA-M1-022–029/064/070 y evidencia Android](evidence/gp-id-004/README.md). QA-M1-027 y QA-M1-029 conservan sus variantes de verificaciones en GP-ID-005/006. El catálogo universitario real y la política de retención de fotos requieren revisión antes de una operación con datos reales. GP-ID-003 está `Done` tras su regresión física confirmada. M0/M1 siguen abiertos.
 
 ### Ratificación de ADR-0013 y prellenado inicial
 
@@ -504,4 +504,26 @@ Las regresiones de preparación pasaron 119/119 pruebas de backend, 64/64 en Pos
 
 ### Validación física final
 
-En Android 13 físico se comprobó el APK de desarrollo normal (firma debug verificada) con NestJS y PostgreSQL/PostGIS aislado. El operador confirmó el prellenado y la recuperación del avance parcial anterior al registro universitario. La base conservó una cuenta e identidad, perfil completo sin verificaciones, fotografía Google importada y posterior sustitución por el JPEG propio sintético. Se comprobó la edición mediante valores ficticios, la misma sesión tras reiniciar y la persistencia del perfil editado al volver a acceder con Google. El servidor registró tres sesiones emitidas y todas revocadas. Se detuvieron NestJS y PostgreSQL de QA, se retiró el reenvío ADB y se reinstaló el APK normal con OAuth deshabilitado. [Resultados y cuatro capturas redactadas](evidence/gp-id-004/physical/README.md). GP-ID-004 queda en `Review` hasta revisión e integración; GP-ID-005 continúa en backlog.
+En Android 13 físico se comprobó el APK de desarrollo normal (firma debug verificada) con NestJS y PostgreSQL/PostGIS aislado. El operador confirmó el prellenado y la recuperación del avance parcial anterior al registro universitario. La base conservó una cuenta e identidad, perfil completo sin verificaciones, fotografía Google importada y posterior sustitución por el JPEG propio sintético. Se comprobó la edición mediante valores ficticios, la misma sesión tras reiniciar y la persistencia del perfil editado al volver a acceder con Google. El servidor registró tres sesiones emitidas y todas revocadas. Se detuvieron NestJS y PostgreSQL de QA, se retiró el reenvío ADB y se reinstaló el APK normal con OAuth deshabilitado. [Resultados y cuatro capturas redactadas](evidence/gp-id-004/physical/README.md).
+
+### Integración del PR #15
+
+GitHub confirmó el merge del [PR #15](https://github.com/CaputP/GoPlan/pull/15) el 18/12/2026 a las 19:41:10 (Lima), SHA `24db5c4403b9744c95a8dbbf52e690e85a00e784`, con head `6782a1e68f4097c8a0df5f75933e9ee9e0c1d048`. Se sincronizó `main` local mediante fast-forward a ese SHA. Los dos workflows de push posteriores al merge terminaron en `success`.
+
+| Ejecución | Resultado observado |
+| --- | --- |
+| [Backend CI de main](https://github.com/CaputP/GoPlan/actions/runs/50419868895) | Success. Instalación bloqueada, lint, tipos, formato, compilación, pruebas, PostGIS real y migraciones y recuperación en PostgreSQL aislado, todos los pasos exitosos. |
+| [Flutter CI de main](https://github.com/CaputP/GoPlan/actions/runs/50419868908) | Success. SDK verificado, lockfile, formato, análisis estático, pruebas y APK debug, todos los pasos exitosos. |
+
+Con la evidencia física y los CI de integración acreditados, GP-ID-004 queda `Done`.
+
+## GP-ID-005 · Verificación universitaria híbrida
+
+Estado `Review`. Rama `feature/GP-ID-005-university-verification` creada desde `24db5c4403b9744c95a8dbbf52e690e85a00e784`. Dirección aprueba [GP-DEC-040–046](DECISIONS.md#decisiones-aprobadas-para-gp-id-005). [ADR-0014](adr/ADR-0014-verificacion-universitaria-otp.md) recoge el protocolo y los límites agregados propuestos para pruebas.
+
+- Las cuatro rutas de D05 §7.2–7.4 y §8.2 admiten correo institucional con OTP, confirmación, solicitud manual sin documentos y consulta de estado propio. La vía automática exige titularidad del correo y una política que acredite matrícula vigente. Los casos mixtos, insuficientes o en conflicto quedan en revisión sin exponer otras cuentas.
+- La migración `university_v1` incorpora dominios sintéticos, verificaciones, eventos, desafíos HMAC, cuotas persistentes y avisos únicos a 30 y 7 días. El vencimiento se calcula en hora de Lima y el cambio de universidad invalida los registros vinculados dentro de la misma transacción. Se conservan autenticación, sesiones, edad independiente y acceso social denegado.
+- El 20/12/2026 pasaron instalación desde lockfiles, lint, tipos, formato, compilación y 129/129 pruebas del backend, 81/81 de migraciones e integración en PostgreSQL y 1/1 de PostGIS independiente. Una primera ejecución detectó una operación de limpieza incompatible con el rol limitado. Se corrigió sin ampliar privilegios y se repitió la suite completa.
+- Flutter pasó el análisis, el formato y 62/62 pruebas. Compiló el APK debug normal. Se comprobó la interfaz A04 y sus estados de perfil en un emulador API 28 a 320, 390 y 480 dp con una composición de pruebas independiente. [Evidencia, capturas y variantes de QA-M1-029–042, 055–058 y 070](evidence/gp-id-005/README.md).
+
+Quedan pendientes la revisión técnica y el CI del futuro PR. Workspace directo está diferido. La cola y las decisiones manuales corresponden a GP-ID-006 y el envío de avisos a GP-ID-007. La verificación por correo real permanece deshabilitada. M0 y M1 continúan abiertos.

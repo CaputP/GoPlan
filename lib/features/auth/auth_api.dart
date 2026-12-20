@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../core/network/api_client.dart';
+import '../verification/verification_api.dart';
 
 final sessionTokenPattern = RegExp(r'^[A-Za-z0-9_-]{43}$');
 final _challengeNoncePattern = RegExp(r'^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$');
@@ -89,6 +90,24 @@ class AuthUser {
 
   String get displayName =>
       [givenNames, familyNames].whereType<String>().join(' ');
+
+  AuthUser withVerificationStatuses(OwnVerifications verifications) => AuthUser(
+    id: id,
+    loginEmail: loginEmail,
+    profileComplete: profileComplete,
+    googlePhotoAvailable: googlePhotoAvailable,
+    givenNames: givenNames,
+    familyNames: familyNames,
+    photoRef: photoRef,
+    universityId: universityId,
+    universityName: universityName,
+    career: career,
+    birthDate: birthDate,
+    semester: semester,
+    bio: bio,
+    universityStatus: verifications.university.status,
+    ageStatus: verifications.age.status,
+  );
 }
 
 typedef AuthExchange = ({String token, AuthUser user});
@@ -144,7 +163,7 @@ abstract interface class ProfileApi {
   Future<Uint8List?> readPhoto(String token);
 }
 
-class DioAuthApi implements AuthApi, ProfileApi {
+class DioAuthApi implements AuthApi, ProfileApi, VerificationApi {
   const DioAuthApi(this._dio, this._backend);
 
   final Dio _dio;
@@ -263,6 +282,74 @@ class DioAuthApi implements AuthApi, ProfileApi {
       if (error.statusCode == 404) return null;
       rethrow;
     }
+  }
+
+  @override
+  Future<OwnVerifications> ownVerifications(String token) async =>
+      OwnVerifications.fromJson(
+        await _request('v1/me/verifications', method: 'GET', token: token),
+      );
+
+  @override
+  Future<UniversityChallengeReceipt> issueUniversityCode(
+    String token,
+    String institutionalEmail,
+  ) async => UniversityChallengeReceipt.fromJson(
+    await _request(
+      'v1/verifications/university/challenges',
+      method: 'POST',
+      token: token,
+      data: {'institutionalEmail': institutionalEmail},
+      expectedStatus: 202,
+    ),
+  );
+
+  @override
+  Future<void> confirmUniversityCode(
+    String token,
+    String challengeId,
+    String code,
+  ) async {
+    if (!verificationIdPattern.hasMatch(challengeId) ||
+        !RegExp(r'^\d{6}$').hasMatch(code)) {
+      throw const ApiException(ApiFailure.http, statusCode: 400);
+    }
+    final data = await _request(
+      'v1/verifications/university/challenges/$challengeId/confirm',
+      method: 'POST',
+      token: token,
+      data: {'code': code},
+    );
+    if (data case {
+      'verification': {'type': 'university'},
+      'summary': final Object? summary,
+    }) {
+      VerificationSummary.fromJson(summary, university: true);
+      return;
+    }
+    throw const ApiException(ApiFailure.invalidResponse);
+  }
+
+  @override
+  Future<void> requestUniversityReview(String token) async {
+    final data = await _request(
+      'v1/verifications/university/manual',
+      method: 'POST',
+      token: token,
+      data: <String, Object?>{},
+      expectedStatus: 201,
+    );
+    if (data
+        case {
+          'id': final String id,
+          'type': 'university',
+          'method': 'manual',
+          'status': 'pending',
+        }
+        when verificationIdPattern.hasMatch(id)) {
+      return;
+    }
+    throw const ApiException(ApiFailure.invalidResponse);
   }
 
   Future<Object?> _request(

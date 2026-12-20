@@ -1,0 +1,198 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:goplan/app/goplan_app.dart';
+import 'package:goplan/core/config/app_config.dart';
+import 'package:goplan/core/network/api_client.dart';
+import 'package:goplan/core/network/network_providers.dart';
+import 'package:goplan/features/auth/auth_api.dart';
+import 'package:goplan/features/auth/auth_controller.dart';
+import 'package:goplan/features/verification/verification_api.dart';
+
+import 'profile_preview.dart';
+
+// Test-only composition. The normal application does not import this file.
+const syntheticEmail = 'alex@students.universidad-a.example';
+const testOnlyOtp = '123456';
+const _verificationId = 'c0000000-0000-4000-8000-000000000001';
+const _challengeId = 'c0000000-0000-4000-8000-000000000002';
+const verificationPreviewUser = AuthUser(
+  id: 'a0000000-0000-4000-8000-000000000001',
+  loginEmail: 'alex@ejemplo.test',
+  givenNames: 'Alex',
+  familyNames: 'Ejemplo',
+  birthDate: '2004-05-20',
+  career: 'Ingeniería de Sistemas',
+  photoRef: 'photo:e0000000-0000-4000-8000-000000000001',
+  universityId: 'b0000000-0000-4000-8000-000000000001',
+  universityName: 'Universidad Sintética A',
+  profileComplete: true,
+);
+
+class VerificationPreviewApi extends PreviewApi implements VerificationApi {
+  VerificationPreviewApi({VerificationSummary? university, DateTime? now})
+    : university =
+          university ?? const VerificationSummary(status: 'not_started'),
+      serverTime = now ?? DateTime.utc(2026, 12, 18, 15),
+      super(user: verificationPreviewUser);
+
+  VerificationSummary university;
+  DateTime serverTime;
+  ApiException? readFailure;
+  ApiException? issueFailure;
+  bool issueCommitsBeforeFailure = false;
+  bool manualOnConfirm = false;
+  int reads = 0;
+  int issues = 0;
+  int confirmations = 0;
+  int manualRequests = 0;
+
+  OwnVerifications get summary => OwnVerifications(
+    university: university,
+    age: const VerificationSummary(status: 'not_started'),
+    serverTime: serverTime,
+  );
+
+  @override
+  Future<AuthUser> me(String token) async =>
+      (await super.me(token)).withVerificationStatuses(summary);
+
+  @override
+  Future<OwnVerifications> ownVerifications(String token) async {
+    await super.me(token);
+    reads++;
+    if (readFailure != null) throw readFailure!;
+    return summary;
+  }
+
+  @override
+  Future<UniversityChallengeReceipt> issueUniversityCode(
+    String token,
+    String institutionalEmail,
+  ) async {
+    await super.me(token);
+    issues++;
+    if (issueFailure != null && !issueCommitsBeforeFailure) throw issueFailure!;
+    university = VerificationSummary(
+      status: university.approval != null ? 'approved' : 'pending',
+      approval: university.approval,
+      renewalAvailableAt: university.renewalAvailableAt,
+      pending: VerificationPending(
+        id: _verificationId,
+        method: 'institutional_email',
+        requestedAt: serverTime,
+      ),
+      challenge: UniversityActiveChallenge(
+        id: _challengeId,
+        expiresAt: serverTime.add(const Duration(minutes: 10)),
+        resendAvailableAt: serverTime.add(const Duration(seconds: 60)),
+        deliveryStatus: issueCommitsBeforeFailure ? 'uncertain' : 'accepted',
+      ),
+    );
+    if (issueFailure != null) throw issueFailure!;
+    return UniversityChallengeReceipt(
+      verificationId: _verificationId,
+      challengeId: _challengeId,
+      expiresAt: university.challenge!.expiresAt,
+      resendAfterSeconds: 60,
+      serverTime: serverTime,
+    );
+  }
+
+  @override
+  Future<void> confirmUniversityCode(
+    String token,
+    String challengeId,
+    String code,
+  ) async {
+    await super.me(token);
+    confirmations++;
+    if (code != testOnlyOtp) {
+      throw const ApiException(
+        ApiFailure.http,
+        statusCode: 400,
+        code: 'INVALID_CODE',
+      );
+    }
+    if (manualOnConfirm) {
+      await requestUniversityReview(token);
+      return;
+    }
+    final expiry = DateTime.utc(
+      serverTime.year,
+      serverTime.month + 6,
+      serverTime.day,
+      serverTime.hour,
+    );
+    university = VerificationSummary(
+      status: 'approved',
+      approval: VerificationApproval(
+        id: _verificationId,
+        method: 'institutional_email',
+        decidedAt: serverTime,
+        expiresAt: expiry,
+      ),
+      renewalAvailableAt: expiry.subtract(const Duration(days: 30)),
+    );
+  }
+
+  @override
+  Future<void> requestUniversityReview(String token) async {
+    await super.me(token);
+    manualRequests++;
+    university = VerificationSummary(
+      status: university.approval != null ? 'approved' : 'pending',
+      approval: university.approval,
+      renewalAvailableAt: university.renewalAvailableAt,
+      pending: VerificationPending(
+        id: _verificationId,
+        method: 'manual',
+        requestedAt: serverTime,
+      ),
+    );
+  }
+}
+
+Widget verificationPreview(
+  VerificationPreviewApi api,
+  PreviewStorage storage, {
+  String environment = 'test',
+}) => ProviderScope(
+  overrides: [
+    appConfigProvider.overrideWithValue(
+      AppConfig.parse(appEnv: environment, apiBaseUrl: previewBackend),
+    ),
+    authApiProvider.overrideWithValue(api),
+    profileApiProvider.overrideWithValue(api),
+    sessionStorageProvider.overrideWithValue(storage),
+    verificationApiProvider.overrideWithValue(api),
+  ],
+  child: const GoPlanApp(),
+);
+
+void main() {
+  final now = DateTime.utc(2026, 12, 18, 15);
+  const scenario = String.fromEnvironment('GP_VERIFICATION_PREVIEW');
+  final expiry = scenario == 'expired'
+      ? now.subtract(const Duration(days: 1))
+      : now.add(const Duration(days: 20));
+  final seeded = switch (scenario) {
+    'renewal' => VerificationSummary(
+      status: 'approved',
+      approval: VerificationApproval(
+        id: _verificationId,
+        method: 'institutional_email',
+        decidedAt: DateTime.utc(2026, 7, 7, 15),
+        expiresAt: expiry,
+      ),
+      renewalAvailableAt: expiry.subtract(const Duration(days: 30)),
+    ),
+    'expired' => const VerificationSummary(status: 'expired'),
+    _ => const VerificationSummary(status: 'not_started'),
+  };
+  runApp(
+    verificationPreview(
+      VerificationPreviewApi(university: seeded, now: now),
+      PreviewStorage(),
+    ),
+  );
+}

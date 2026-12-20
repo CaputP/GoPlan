@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { DatabaseModule } from '../database/database.module';
 import { IdentityModule } from '../identity/identity.module';
+import { UniversityVerificationModule } from '../university-verification/university-verification.module';
 import { AuthController, AuthTransportFilter } from './auth.controller';
 import { AuthService } from './auth.service';
 import { GoogleChallengeRepository } from './google-challenge.repository';
@@ -11,7 +12,7 @@ import {
 } from './google-token-verifier';
 
 @Module({
-  imports: [DatabaseModule, IdentityModule],
+  imports: [DatabaseModule, IdentityModule, UniversityVerificationModule],
   controllers: [AuthController],
   providers: [
     AuthService,

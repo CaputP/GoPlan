@@ -113,7 +113,7 @@ La solicitud de la etapa 1 ordena adoptar `pe.goplan.app` como identificador And
 - D05 clasificaba como A la ausencia de refresh propio y D04 la incluía entre las ratificaciones. D06 §14 conservó su estado D durante la consolidación. GP-DEC-023 la ratifica para GP-ID-003. Workspace conserva su estado P. [Contratos](design/m1/API_CONTRACTS.md) · [Plan de pruebas](design/m1/TEST_PLAN.md)
 - La renovación universitaria cada seis meses se mantiene ratificada. Las reglas de cálculo de calendario y la ventana de renovación, los límites de OTP, los roles de revisión, la evidencia admisible y el flujo de foto requieren aprobación específica.
 - El diseño de correo carece de outbox persistente. La recuperación duradera y las garantías de entrega requieren una decisión. Una cola administrativa solo permite revisar la operación con datos sintéticos mientras falten modalidad, titularidad, privilegios, retención y eliminación para evidencias reales. [Diseño de datos](design/m1/DATA_MODEL.md) · [Pendientes de D07](design/m1/IMPLEMENTATION_BACKLOG.md#6-contradicciones-y-decisiones-pendientes-de-consolidación)
-- D07 sitúa GP-ID-005 antes de GP-ID-006 y GP-ID-007, que aportan la revisión manual y la ejecución de avisos. Antes de autorizar GP-ID-005 debe acordarse qué casos pueden acreditarse con ese incremento. [Backlog de M1](design/m1/IMPLEMENTATION_BACKLOG.md#2-secuencia-y-dependencias)
+- D07 sitúa GP-ID-005 antes de GP-ID-006 y GP-ID-007. Dirección acotó GP-ID-005 a la solicitud de revisión y al registro de avisos mediante GP-DEC-044 y GP-DEC-046. La decisión administrativa y el envío efectivo quedan diferidos. [Backlog de M1](design/m1/IMPLEMENTATION_BACKLOG.md#2-secuencia-y-dependencias)
 
 ## UX/UI V2 y dirección Map-First
 
@@ -163,6 +163,22 @@ Dirección aprobó las siguientes decisiones de perfil y catálogo al autorizar 
 | GP-DEC-039 | Aprobada | Nombre, fotografía, universidad y carrera visibles en contextos autorizados. Correo y fecha de nacimiento privados. |
 
 Dirección acepta para el MVP la estrategia de almacenamiento privado, normalización y recuperación de fotografías definida en [ADR-0013](adr/ADR-0013-fotografias-privadas-perfil.md). Autoriza el prellenado de nombres y apellidos a partir de atributos validados de Google cuando estén disponibles, con prioridad para los datos previamente editados por el titular. El alcance de GP-ID-004 incluye al titular y al catálogo. Las verificaciones y la presentación a terceros requieren sus contratos y autorizaciones correspondientes.
+
+## Decisiones aprobadas para GP-ID-005
+
+Dirección autoriza la verificación universitaria híbrida con datos sintéticos. Se comprobó la disponibilidad de GP-DEC-040 a GP-DEC-046 en el registro vigente.
+
+| ID | Estado | Decisión |
+| --- | --- | --- |
+| GP-DEC-040 | Aprobada | El correo institucional y OTP prueban el control del correo de forma independiente de la cuenta Google de acceso. |
+| GP-DEC-041 | Aprobada | La aprobación automática requiere control demostrado del correo y una política institucional que acredite matrícula vigente. Los dominios mixtos y la evidencia insuficiente requieren revisión manual. |
+| GP-DEC-042 | Aprobada | La vía directa de Google Workspace se posterga. |
+| GP-DEC-043 | Aprobada | Un correo institucional no puede generar aprobaciones duplicadas entre cuentas. Los conflictos se gestionan sin revelar datos de otro titular. |
+| GP-DEC-044 | Aprobada | La solicitud de revisión manual se admite sin subir documentos. Su decisión administrativa corresponde a GP-ID-006. |
+| GP-DEC-045 | Aprobada | La vigencia universitaria es de seis meses calendario desde la aprobación, en hora de Lima, con ventana anticipada de renovación de 30 días. |
+| GP-DEC-046 | Aprobada | Registrar avisos de vencimiento únicos a 30 y 7 días. Su envío efectivo corresponde a GP-ID-007. |
+
+Dirección ratifica OTP criptográfico de seis dígitos, 10 minutos de vigencia, máximo cinco intentos por desafío, reenvío después de 60 segundos y máximo cinco emisiones por hora por cuenta y correo institucional. El código se persiste exclusivamente mediante HMAC ligado al desafío. Los límites adicionales y el adaptador simulado se detallan en [ADR-0014](adr/ADR-0014-verificacion-universitaria-otp.md); los límites adicionales de operación real y proveedor quedan pendientes. El cambio de universidad reevalúa la verificación vinculada y los avisos en la misma transacción de perfil conforme a GP-DEC-036. La política de cambios de identidad y edad para evidencia manual se coordina en GP-ID-006. El acceso social conserva su denegación.
 
 ## Control de cambios
 

@@ -85,11 +85,11 @@ G2 habilita exclusivamente este incremento con datos sintéticos. Las decisiones
 
 **Objetivo:** acreditar control de correo institucional y aplicar política de estudiante activo; admitir alternativa manual y renovar semestralmente. **Prioridad:** alta. **Responsable:** Codex / revisión Dirección. **Esfuerzo:** A.
 
-**Alcance:** D05 §7 (Workspace como adición P, desafíos/confirmación, manual); GET /v1/me/verifications parte universitaria. D04 verifications/events/challenges y dependencias de avisos; acordar schema y contrato de decisión manual compartido con GP-ID-006. Usar correo simulado y dominios ficticios en pruebas. Programación efectiva de avisos corresponde a GP-ID-007.
+**Alcance:** D05 §7.2–7.4 (desafíos/confirmación, manual) y GET /v1/me/verifications con estado universitario y edad independiente. GP-DEC-040–046 ratifican OTP, política, revisión manual y renovación. Workspace queda diferida. D04 verifications/events/challenges, límites persistentes y avisos. [ADR-0014](../../adr/ADR-0014-verificacion-universitaria-otp.md). Correo simulado y dominios ficticios en desarrollo/pruebas. La cola y decisión administrativa corresponden a GP-ID-006 y la ejecución de avisos a GP-ID-007.
 
 **Aceptación:** correo personal no verifica universidad; dominio mixto o sin matrícula acreditada no autoaprueba; solo política habilitada y control probado; código HMAC sin texto claro, ligado a titular/desafío, uso único, expiración y límites persistentes conforme a valores ratificados; reenvío no reinicia límites agregados; no revelar existencia de otras cuentas; una sola aprobación/solicitud compatible bajo concurrencia; rechazo permite nueva solicitud con historial; vigencia semestral evaluada en servidor y no extendida por solicitud; registrar avisos únicos 30/7 cuando corresponda. Para operación manual completa integrar con GP-ID-006. D05 no promete entrega exactamente una vez: si se necesita outbox, revisar D04/D05 antes de código.
 
-**Pruebas:** 029–042, 055–058, 070; 042 con revisor y ejecución de avisos 058 dependen de GP-ID-006/007; 072 para correo real. **Trazabilidad:** RF-ID-006/007/011/012/015/016, RNF-ID-005. **Bloqueos:** ruta Workspace, OTP 6 dígitos/10 min/5 intentos/60s, límites agregados, proveedor/canales, unicidad y colisiones, calendario de renovación y ventana, matrícula activa. Todos los valores D/P requieren ratificación; no instalar proveedor ni recolectar evidencia real por este ticket.
+**Pruebas:** 029–042, 055–058, 070; variantes Workspace 030/031 diferidas, 042 con revisor y ejecución de avisos 058 dependen de GP-ID-006/007; 072 para correo real. **Trazabilidad:** RF-ID-006/007/011/012/015/016, RNF-ID-005. **Pendientes de operación real:** dominios y acreditación institucional, límites agregados adicionales, proveedor/canales, procedimiento de revisión manual y retención. OTP 6 dígitos/10 min/5 intentos/60 s/5 emisiones por hora y calendario semestral con 30 días de ventana están ratificados. GP-ID-005 usa solamente catálogo y correo sintéticos.
 
 ### GP-ID-006 — Edad manual, revisión y auditoría
 
@@ -125,7 +125,7 @@ G2 habilita exclusivamente este incremento con datos sintéticos. Las decisiones
 |---|---|---|
 | G0 documentación | Incorporar D03–D07, ADR-0010/0011, reconciliar SRS/matriz y backlog, revisar PR y CI | Pendiente |
 | G1 migraciones | Autorizar GP-DB-002 con alcance técnico independiente; validar compatibilidad y diseño, sin negocio | Cerrada para GP-DB-002 con integración y CI aprobados |
-| G2 identidad sintética | Aprobar explícitamente alcance parcial versionado de M1 (GP-REQ-001/GP-TECH-001) y contratos aplicables; registrar dependencias resueltas por incremento | Autorizada exclusivamente para GP-ID-002 con datos sintéticos |
+| G2 identidad sintética | Aprobar explícitamente alcance parcial versionado de M1 (GP-REQ-001/GP-TECH-001) y contratos aplicables. Registrar dependencias por incremento | Autorización inicial exclusiva de GP-ID-002. Los incrementos posteriores tienen decisiones propias. GP-DEC-040–046 autorizan GP-ID-005 exclusivamente con datos sintéticos. |
 | G3 validación interna | Cerrar incrementos sintéticos aplicables con CI, E2E y seguridad; registrar bloqueados | Pendiente |
 | G4 operación real | Catálogo, matrícula activa, OAuth real, proveedor correo, verificación manual, privacidad y derechos, roles y procedimientos; QA-M1-071/072 | Bloqueada |
 
@@ -143,14 +143,14 @@ No se cambia el estado de M0, GP-REQ-001, GP-TECH-001 ni GP-ID-001 por aceptaci�
 
 1. El D03 de origen presentaba los ADR-0010/0011 como propuestas. Esta consolidación registra la ratificación técnica acotada. La fecha exacta de ratificación y los detalles D/P siguen sin verificar o sujetos a revisión, respectivamente.
 2. D05 de origen clasificaba la ausencia de refresh propio como A. La clasificación D se alinea con D06 §14 y conserva la decisión de sesión opaca y sus límites. El token, la concurrencia, el detalle de revocación y la granularidad requieren revisión de contrato.
-3. D05 añade Workspace frente a las 13 rutas iniciales de D03. La ruta adicional conserva su estado P. Queda pendiente reconciliar estados, límites OTP y ventana de calendario, incluido el 29 de febrero, con D04 y D06.
-4. El flujo de correo no tiene outbox persistente. No prometer entrega garantizada; si se requiere recuperación duradera, actualizar contratos y modelo antes de programar. Resolver foto, límites agregados, colisiones, replay y derechos.
+3. D05 añade Workspace frente a las 13 rutas iniciales de D03. GP-DEC-042 difiere esa ruta. D04–D06 incorporan los valores OTP y la ventana de renovación ratificados. La regla de edad para nacimientos del 29 de febrero sigue pendiente.
+4. El flujo de correo no tiene outbox persistente. No prometer entrega garantizada; si se requiere recuperación duradera, actualizar contratos y modelo antes de programar. ADR-0013 cubre la foto y GP-DEC-043 las colisiones de correo. Siguen pendientes los límites agregados operativos, el replay de Workspace y los derechos.
 5. Cola administrativa no basta para validar evidencia real. Definir modalidad, comprobación titular, privilegios y proceso de eliminación; datos sintéticos únicamente mientras falte. La Ley peruana de protección de datos requiere revisión aplicable antes del piloto; no se acredita conformidad aquí.
 6. M2–M7 mantienen REQ-Q02–Q05 abiertos; privacidad y moderación son dependencias tempranas. Las pantallas Figma deben actualizarse según Google y revisión manual antes de aceptar UX real. No inventar dominios ni catálogo real.
 
 ## 7. Siguiente incremento
 
-El PR #11 incorporó D03–D07 y registró ADR-0010/0011. Tras el cierre de GP-DB-002 en el PR #12, el incremento autorizado es GP-ID-002. La evidencia de las pruebas ejecutadas y el estado por historia se mantienen en [PROJECT_STATUS.md](../../PROJECT_STATUS.md) y [BACKLOG.md](../../BACKLOG.md).
+El PR #11 incorporó D03–D07 y registró ADR-0010/0011. Los PR #12–15 integraron GP-DB-002 y GP-ID-002–004. El incremento autorizado es GP-ID-005 con datos sintéticos. GP-ID-006 no se inicia. La evidencia de las pruebas ejecutadas y el estado por historia se mantienen en [PROJECT_STATUS.md](../../PROJECT_STATUS.md) y [BACKLOG.md](../../BACKLOG.md).
 
 ## 8. Incorporación al repositorio
 

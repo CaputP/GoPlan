@@ -11,6 +11,7 @@ import '../../core/network/network_providers.dart';
 import 'auth_api.dart';
 import 'google_identity_source.dart';
 import 'session_storage.dart';
+import '../verification/verification_api.dart';
 
 enum AuthPhase { checking, signedOut, signedIn, restoreUnavailable }
 
@@ -56,6 +57,13 @@ final authApiProvider = Provider<AuthApi>(
 );
 
 final profileApiProvider = Provider<ProfileApi>(
+  (ref) => DioAuthApi(
+    ref.watch(dioProvider),
+    ref.watch(appConfigProvider).apiBaseUrl,
+  ),
+);
+
+final verificationApiProvider = Provider<VerificationApi>(
   (ref) => DioAuthApi(
     ref.watch(dioProvider),
     ref.watch(appConfigProvider).apiBaseUrl,
@@ -253,6 +261,12 @@ class AuthController extends Notifier<AuthState> {
           throw const ApiException(ApiFailure.invalidResponse);
         }
         state = AuthState.signedIn(result);
+      } else if (result is OwnVerifications) {
+        final user = state.user!;
+        if (user.universityStatus != result.university.status ||
+            user.ageStatus != result.age.status) {
+          state = AuthState.signedIn(user.withVerificationStatuses(result));
+        }
       }
       return result;
     } on ApiException catch (error) {

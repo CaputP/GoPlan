@@ -17,6 +17,7 @@ Los ADR registran contexto, alternativas, decisión, consecuencias y evidencia. 
 | [ADR-0011](ADR-0011-sesiones-opacas.md) | Sesiones propias opacas en PostgreSQL | Decisión aceptada · implementación pendiente |
 | [ADR-0012](ADR-0012-proteccion-replay-oauth.md) | Desafíos de un solo uso para Google Sign-In en Android | Aceptado · QA-M1-071 confirmado en desarrollo controlado |
 | [ADR-0013](ADR-0013-fotografias-privadas-perfil.md) | Fotografías privadas del perfil | Aceptado para el MVP |
+| [ADR-0014](ADR-0014-verificacion-universitaria-otp.md) | Verificación universitaria, OTP y renovación | Reglas funcionales aprobadas; implementación sintética para revisión técnica |
 
 Dirección técnica ratificó los ADR-0001 a ADR-0007 en la solicitud de correcciones de GP-BASE-001 del 1 de diciembre de 2026. El [registro de decisiones](../DECISIONS.md) recoge la ratificación. La implementación y su evidencia se registran por historia.
 

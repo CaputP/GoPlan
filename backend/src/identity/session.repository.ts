@@ -54,7 +54,10 @@ export class SessionRepository {
     token: string,
     operation: (client: PoolClient, userId: string, at: Date) => Promise<T>,
     now?: Date,
-    { touch = true }: { touch?: boolean } = {},
+    {
+      touch = true,
+      touchIf,
+    }: { touch?: boolean; touchIf?: (result: T) => boolean } = {},
   ): Promise<T | undefined> {
     if (!isSessionToken(token)) return undefined;
 
@@ -70,7 +73,7 @@ export class SessionRepository {
            AND $2 < last_seen_at + INTERVAL '24 hours'
            AND $2 < absolute_expires_at`;
       const result = await client.query(
-        touch
+        touch && !touchIf
           ? `UPDATE goplan_data.sessions
              SET last_seen_at = GREATEST(last_seen_at, $2::timestamptz)
              ${eligible}`
@@ -78,7 +81,18 @@ export class SessionRepository {
         [session.id, at],
       );
       if (result.rowCount !== 1) return undefined;
-      return operation(client, session.userId, at);
+      const outcome = await operation(client, session.userId, at);
+      // An operation may commit a controlled rejection (e.g. an OTP attempt)
+      // without treating it as successful activity or rolling it back.
+      if (touch && touchIf?.(outcome)) {
+        await client.query(
+          `UPDATE goplan_data.sessions
+              SET last_seen_at = GREATEST(last_seen_at, $2::timestamptz)
+              WHERE id = $1`,
+          [session.id, at],
+        );
+      }
+      return outcome;
     });
   }
 
