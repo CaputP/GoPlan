@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show max;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -44,13 +45,49 @@ class _VerificationContent extends ConsumerStatefulWidget {
       _VerificationContentState();
 }
 
+enum _Operation { issue, confirm, manual }
+
+// Keep only the per-operation waits when navigating back to the profile.
+final _cooldownsProvider = NotifierProvider<_Cooldowns, Map<_Operation, int>>(
+  _Cooldowns.new,
+);
+
+class _Cooldowns extends Notifier<Map<_Operation, int>> {
+  final _timers = <_Operation, Timer>{};
+
+  @override
+  Map<_Operation, int> build() {
+    ref.watch(authProvider.select((auth) => auth.user?.id));
+    ref.onDispose(() {
+      for (final timer in _timers.values) {
+        timer.cancel();
+      }
+      _timers.clear();
+    });
+    return const {};
+  }
+
+  void limit(_Operation operation, Duration retryAfter) {
+    final seconds = retryAfter.inSeconds;
+    _timers[operation]?.cancel();
+    state = {...state, operation: seconds};
+    _timers[operation] = Timer.periodic(const Duration(seconds: 1), (timer) {
+      final remaining = seconds - timer.tick;
+      if (remaining <= 0) {
+        timer.cancel();
+        _timers.remove(operation);
+      }
+      state = {...state, operation: max(0, remaining)};
+    });
+  }
+}
+
 class _VerificationContentState extends ConsumerState<_VerificationContent> {
   final _email = TextEditingController();
   final _code = TextEditingController();
   final _clock = Stopwatch()..start();
   OwnVerifications? _state;
   Duration _receivedAt = Duration.zero;
-  Duration _retryAt = Duration.zero;
   Timer? _ticker;
   bool _busy = false;
   bool _needsRefresh = true;
@@ -65,11 +102,9 @@ class _VerificationContentState extends ConsumerState<_VerificationContent> {
   DateTime get _serverNow =>
       _state!.serverTime.add(_clock.elapsed - _receivedAt);
 
-  bool get _rateLimited => _clock.elapsed < _retryAt;
   bool get _enabledForQa =>
       ref.read(appConfigProvider).environment != AppEnvironment.production;
-  bool get _canAct =>
-      _enabledForQa && !_busy && !_needsRefresh && !_rateLimited;
+  bool get _canAct => _enabledForQa && !_busy && !_needsRefresh;
 
   @override
   void initState() {
@@ -98,13 +133,17 @@ class _VerificationContentState extends ConsumerState<_VerificationContent> {
     );
     if (!mounted) return;
     setState(() {
-      final previous = _state?.university.challenge?.id;
+      final previous = _state?.university;
       _state = data;
       _receivedAt = _clock.elapsed;
       _needsRefresh = false;
-      if (previous != data.university.challenge?.id) _code.clear();
+      if (previous?.challenge?.id != data.university.challenge?.id) {
+        _code.clear();
+      }
+      // The same active approval can coexist with an unfinished renewal.
       if (data.university.pending?.method == 'manual' ||
           data.university.status == 'approved' &&
+              data.university.approval?.id != previous?.approval?.id &&
               data.university.pending == null) {
         _chooseMethod = false;
       }
@@ -131,10 +170,10 @@ class _VerificationContentState extends ConsumerState<_VerificationContent> {
   }
 
   Future<void> _mutate(
-    Future<void> Function(String token) operation, {
-    bool confirming = false,
-  }) async {
-    if (!_canAct) return;
+    _Operation operation,
+    Future<void> Function(String token) request,
+  ) async {
+    if (!_canAct || (ref.read(_cooldownsProvider)[operation] ?? 0) > 0) return;
     setState(() {
       _busy = true;
       _notice = null;
@@ -142,13 +181,16 @@ class _VerificationContentState extends ConsumerState<_VerificationContent> {
       _codeError = null;
     });
     try {
-      await _auth.withProfileSession(widget.userId, operation);
+      await _auth.withProfileSession(widget.userId, request);
     } on ApiException catch (error) {
       if (!mounted) return;
       final retryAfter = error.retryAfter;
+      if (retryAfter != null) {
+        ref.read(_cooldownsProvider.notifier).limit(operation, retryAfter);
+        return;
+      }
       setState(() {
-        if (retryAfter != null) _retryAt = _clock.elapsed + retryAfter;
-        if (confirming && error.code == 'INVALID_CODE') {
+        if (operation == _Operation.confirm && error.code == 'INVALID_CODE') {
           _codeError = 'Código incorrecto. Revisa el código recibido.';
         } else if (error.code == 'DOMAIN_NOT_ELIGIBLE') {
           _emailError = 'Este dominio no está habilitado para tu universidad.';
@@ -158,7 +200,7 @@ class _VerificationContentState extends ConsumerState<_VerificationContent> {
       });
     } finally {
       if (mounted) {
-        _code.clear();
+        if (operation == _Operation.confirm) _code.clear();
         // A response can be lost after a write committed. Reconcile with GET
         // before accepting any further mutation. No POST is retried here.
         try {
@@ -213,21 +255,24 @@ class _VerificationContentState extends ConsumerState<_VerificationContent> {
       );
       return;
     }
-    await _mutate((token) async {
+    await _mutate(_Operation.issue, (token) async {
       await _api.issueUniversityCode(token, email);
     });
   }
 
   Future<void> _confirm(UniversityActiveChallenge challenge) async {
-    if (challenge.deliveryStatus == 'dispatching') return;
+    if (challenge.deliveryStatus == 'dispatching' ||
+        _secondsUntil(challenge.expiresAt) == 0) {
+      return;
+    }
     final code = _code.text;
     if (!RegExp(r'^\d{6}$').hasMatch(code)) {
       setState(() => _codeError = 'Ingresa los seis dígitos.');
       return;
     }
     await _mutate(
+      _Operation.confirm,
       (token) => _api.confirmUniversityCode(token, challenge.id, code),
-      confirming: true,
     );
   }
 
@@ -253,7 +298,7 @@ class _VerificationContentState extends ConsumerState<_VerificationContent> {
       ),
     );
     if (confirmed == true && mounted) {
-      await _mutate(_api.requestUniversityReview);
+      await _mutate(_Operation.manual, _api.requestUniversityReview);
     }
   }
 
@@ -396,7 +441,10 @@ class _VerificationContentState extends ConsumerState<_VerificationContent> {
     _ => 'No se pudo acreditar la condición de estudiante activo.',
   };
 
-  Widget _universityCard(VerificationSummary university) {
+  Widget _universityCard(
+    VerificationSummary university,
+    Map<_Operation, int> waits,
+  ) {
     final approval = university.approval;
     final liveApproval =
         university.status == 'approved' &&
@@ -406,6 +454,12 @@ class _VerificationContentState extends ConsumerState<_VerificationContent> {
         : university.status;
     final pending = university.pending;
     final challenge = university.challenge;
+    final issueWait = waits[_Operation.issue] ?? 0;
+    final resendWait = max(
+      issueWait,
+      challenge == null ? 0 : _secondsUntil(challenge.resendAvailableAt),
+    );
+    final manualWait = waits[_Operation.manual] ?? 0;
     final waitingCode = pending?.method == 'institutional_email';
     final canStart =
         pending == null &&
@@ -508,7 +562,7 @@ class _VerificationContentState extends ConsumerState<_VerificationContent> {
           if (shouldShowForm) ...[
             const SizedBox(height: 20),
             if (waitingCode && challenge != null)
-              ..._challengeFields(challenge),
+              ..._challengeFields(challenge, waits[_Operation.confirm] ?? 0),
             if (waitingCode && challenge == null)
               const Text(
                 'Solicita un nuevo código para continuar con tu solicitud.',
@@ -528,24 +582,26 @@ class _VerificationContentState extends ConsumerState<_VerificationContent> {
             const SizedBox(height: 12),
             ProfilePrimaryButton(
               label: waitingCode
-                  ? (challenge != null &&
-                            _secondsUntil(challenge.resendAvailableAt) > 0
-                        ? 'Reenviar en ${_secondsUntil(challenge.resendAvailableAt)} s'
+                  ? (resendWait > 0
+                        ? 'Reenviar en $resendWait s'
                         : 'Solicitar un nuevo código')
                   : 'Solicitar código',
-              onPressed:
-                  _canAct &&
-                      (challenge == null ||
-                          _secondsUntil(challenge.resendAvailableAt) == 0)
-                  ? _issue
-                  : null,
+              onPressed: _canAct && resendWait == 0 ? _issue : null,
             ),
+            if (issueWait > 0)
+              _waitMessage(
+                waitingCode
+                    ? 'Alcanzaste el límite de envíos.'
+                    : 'Podrás solicitar un código en $issueWait s.',
+              ),
             if (canStart && !waitingCode) ...[
               const SizedBox(height: 8),
               OutlinedButton(
-                onPressed: _canAct ? _manual : null,
+                onPressed: _canAct && manualWait == 0 ? _manual : null,
                 child: const Text('Solicitar revisión manual'),
               ),
+              if (manualWait > 0)
+                _waitMessage('Podrás solicitar la revisión en $manualWait s.'),
             ],
           ],
           const SizedBox(height: 12),
@@ -558,7 +614,15 @@ class _VerificationContentState extends ConsumerState<_VerificationContent> {
     );
   }
 
-  List<Widget> _challengeFields(UniversityActiveChallenge challenge) {
+  Widget _waitMessage(String message) => Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: Text(message, style: const TextStyle(color: profileSecondary)),
+  );
+
+  List<Widget> _challengeFields(
+    UniversityActiveChallenge challenge,
+    int confirmWait,
+  ) {
     final remaining = _secondsUntil(challenge.expiresAt);
     return [
       if (remaining > 0) ...[
@@ -586,10 +650,15 @@ class _VerificationContentState extends ConsumerState<_VerificationContent> {
         const SizedBox(height: 12),
         ProfilePrimaryButton(
           label: 'Confirmar código',
-          onPressed: _canAct && challenge.deliveryStatus != 'dispatching'
+          onPressed:
+              _canAct &&
+                  confirmWait == 0 &&
+                  challenge.deliveryStatus != 'dispatching'
               ? () => _confirm(challenge)
               : null,
         ),
+        if (confirmWait > 0)
+          _waitMessage('Confirmaciones en pausa por $confirmWait s.'),
       ] else
         const Text(
           'El código venció. Solicita uno nuevo.',
@@ -621,6 +690,7 @@ class _VerificationContentState extends ConsumerState<_VerificationContent> {
   @override
   Widget build(BuildContext context) {
     final data = _state;
+    final waits = ref.watch(_cooldownsProvider);
     final theme = Theme.of(context);
     return Theme(
       data: theme.copyWith(
@@ -734,14 +804,6 @@ class _VerificationContentState extends ConsumerState<_VerificationContent> {
                         ProfileNotice(_notice!, error: true),
                         const SizedBox(height: 12),
                       ],
-                      if (_rateLimited)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: ProfileNotice(
-                            'Espera ${((_retryAt - _clock.elapsed).inMilliseconds / 1000).ceil()} s antes de volver a intentar.',
-                            error: true,
-                          ),
-                        ),
                       if (_needsRefresh && !_busy) ...[
                         ProfilePrimaryButton(
                           label: 'Consultar estado',
@@ -750,7 +812,7 @@ class _VerificationContentState extends ConsumerState<_VerificationContent> {
                         const SizedBox(height: 16),
                       ],
                       if (data != null) ...[
-                        _universityCard(data.university),
+                        _universityCard(data.university, waits),
                         const SizedBox(height: 16),
                         _ageCard(data.age),
                         const SizedBox(height: 16),

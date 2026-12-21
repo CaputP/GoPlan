@@ -1,6 +1,34 @@
 # GP-ID-005 · Verificación universitaria híbrida
 
-Validación local del 20 de diciembre de 2026 en Lima. Rama `feature/GP-ID-005-university-verification`, desde `24db5c4403b9744c95a8dbbf52e690e85a00e784`. [Cierre de GP-ID-004 y CI del PR #15](../../PROJECT_STATUS.md#integración-del-pr-15) · [Decisiones](../../DECISIONS.md#decisiones-aprobadas-para-gp-id-005) · [ADR-0014](../../adr/ADR-0014-verificacion-universitaria-otp.md).
+Validaciones locales del 20 y 21 de diciembre de 2026 en Lima. Rama `feature/GP-ID-005-university-verification`, desde `24db5c4403b9744c95a8dbbf52e690e85a00e784`. [Cierre de GP-ID-004 y CI del PR #15](../../PROJECT_STATUS.md#integración-del-pr-15) · [Decisiones](../../DECISIONS.md#decisiones-aprobadas-para-gp-id-005) · [ADR-0014](../../adr/ADR-0014-verificacion-universitaria-otp.md).
+
+## Revisión de Flutter del 21 de diciembre
+
+Con la pantalla de `fe85896`, las ocho pruebas existentes pasaron y las cuatro primeras regresiones nuevas fallaron. La pantalla aplicaba una espera común a todas las operaciones. También cerraba el formulario cuando la consulta posterior a un error devolvía la misma aprobación vigente. Se corrigieron ambos comportamientos y se añadió una quinta prueba de navegación.
+
+Para reproducir esta revisión desde la raíz con las dependencias resueltas, ejecutar los siguientes comandos.
+
+```powershell
+flutter test --no-pub test/verification_test.dart --reporter expanded
+dart format --output=none --set-exit-if-changed lib test
+flutter analyze --no-pub
+flutter test --no-pub --reporter expanded
+flutter build apk --debug --no-pub
+```
+
+El formato verificó 28 archivos sin cambios. El análisis estático terminó sin incidencias. Pasaron 67/67 pruebas de Flutter, incluidas las 13/13 [pruebas de verificación](../../../test/verification_test.dart). El APK debug normal compiló desde `lib/main.dart` en 83,2 s de Gradle y pesó 240 369 699 bytes. Persisten los avisos de acceso nativo de Java y de compatibilidad entre el lector XML del SDK Android y la versión 4. El backend, las migraciones y las capturas de emulador corresponden a la validación inicial del 20 de diciembre. Esta revisión se limitó a Flutter y documentación.
+
+Los casos nuevos usan perfiles y dominios sintéticos, respuestas 429 con cabecera `Retry-After` en segundos y el reloj de las pruebas de widgets.
+
+| Caso | Resultado comprobado |
+| --- | --- |
+| Reenvío limitado durante 120 s | El botón de reenvío queda inactivo. Se puede confirmar el código vigente ya escrito y obtener la aprobación. |
+| Confirmación limitada durante 15 s | Se permite reenviar cuando lo autoriza el servidor. El desafío nuevo conserva la espera de confirmación. Al terminar el plazo se puede confirmar por acción del usuario. |
+| Emisión y solicitud manual | Las esperas de 30 s y 10 s se superponen y vencen por separado. No se repiten los POST automáticamente. |
+| Salida al perfil y regreso | Sigue vigente la espera de emisión de 60 s y el campo de correo vuelve vacío. |
+| Renovación con 403 `DOMAIN_NOT_ELIGIBLE` | El GET posterior conserva la aprobación, el formulario, el correo y su error. Tras actualizar el estado se puede corregir el dominio y solicitar un código para renovar. |
+
+Los tiempos se mantienen en memoria por operación para la cuenta activa. La emisión y el reenvío comparten cuota y se respeta el mayor plazo entre el reenvío y la respuesta 429. PostgreSQL sigue aplicando los límites persistentes. La [cancelación explícita](../../design/m1/OTP_CANCELLATION_PROPOSAL.md) queda propuesta para Dirección, sin cambios de contrato, código ni pruebas de cancelación.
 
 ## Reproducción
 
@@ -24,7 +52,7 @@ La suite de migraciones crea una base PostgreSQL/PostGIS aislada con Docker Comp
 
 Para la prueba espacial independiente, preparar otro proyecto Compose aislado según [Backend CI](../../../.github/workflows/backend-ci.yml) y ejecutar `npm --prefix backend run test:database` con las variables de conexión de ese proyecto, usuario `goplan_app` y OAuth deshabilitado.
 
-## Resultados locales
+## Resultados iniciales del 20 de diciembre
 
 | Control | Resultado |
 | --- | --- |

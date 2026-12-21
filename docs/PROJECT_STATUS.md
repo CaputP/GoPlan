@@ -1,6 +1,6 @@
 # Estado de GoPlan
 
-Última actualización del 20 de diciembre de 2026 en `CaputP/GoPlan`.
+Última actualización del 21 de diciembre de 2026 en `CaputP/GoPlan`.
 
 ## M0 · Base técnica
 
@@ -524,6 +524,12 @@ Estado `Review`. Rama `feature/GP-ID-005-university-verification` creada desde `
 - Las cuatro rutas de D05 §7.2–7.4 y §8.2 admiten correo institucional con OTP, confirmación, solicitud manual sin documentos y consulta de estado propio. La vía automática exige titularidad del correo y una política que acredite matrícula vigente. Los casos mixtos, insuficientes o en conflicto quedan en revisión sin exponer otras cuentas.
 - La migración `university_v1` incorpora dominios sintéticos, verificaciones, eventos, desafíos HMAC, cuotas persistentes y avisos únicos a 30 y 7 días. El vencimiento se calcula en hora de Lima y el cambio de universidad invalida los registros vinculados dentro de la misma transacción. Se conservan autenticación, sesiones, edad independiente y acceso social denegado.
 - El 20/12/2026 pasaron instalación desde lockfiles, lint, tipos, formato, compilación y 129/129 pruebas del backend, 81/81 de migraciones e integración en PostgreSQL y 1/1 de PostGIS independiente. Una primera ejecución detectó una operación de limpieza incompatible con el rol limitado. Se corrigió sin ampliar privilegios y se repitió la suite completa.
-- Flutter pasó el análisis, el formato y 62/62 pruebas. Compiló el APK debug normal. Se comprobó la interfaz A04 y sus estados de perfil en un emulador API 28 a 320, 390 y 480 dp con una composición de pruebas independiente. [Evidencia, capturas y variantes de QA-M1-029–042, 055–058 y 070](evidence/gp-id-005/README.md).
+- El 20/12/2026 Flutter pasó el análisis, el formato y 62/62 pruebas. Compiló el APK debug normal. Se comprobó la interfaz A04 y sus estados de perfil en un emulador API 28 a 320, 390 y 480 dp con una composición de pruebas independiente. [Evidencia, capturas y variantes de QA-M1-029–042, 055–058 y 070](evidence/gp-id-005/README.md).
+
+### Revisión de Flutter del 21 de diciembre
+
+Flutter aplica `Retry-After` por separado al envío de códigos (incluido el reenvío), a la confirmación y a la solicitud manual. Aunque se agote la cuota de envíos, se puede confirmar un código vigente si queda cuota de confirmación. Al renovar, `DOMAIN_NOT_ELIGIBLE` conserva el formulario, el correo y el error cuando la consulta devuelve la misma aprobación. Pasaron [67/67 pruebas de Flutter, incluidas las 13 de verificación](evidence/gp-id-005/README.md#revisión-de-flutter-del-21-de-diciembre), el formato de 28 archivos y el análisis estático. Compiló el APK debug normal.
+
+La [propuesta de cancelación de solicitudes OTP](design/m1/OTP_CANCELLATION_PROPOSAL.md) requiere aprobación de Dirección. Quedan por decidir la operación explícita, cómo distinguir un reenvío tardío de una solicitud nueva y si la espera de 60 segundos seguirá a la cuenta al cambiar de correo. La cancelación sigue sin implementar. Se mantienen GP-DEC-040 a GP-DEC-046, el uso exclusivo de correo sintético y el bloqueo social.
 
 Quedan pendientes la revisión técnica y el CI del futuro PR. Workspace directo está diferido. La cola y las decisiones manuales corresponden a GP-ID-006 y el envío de avisos a GP-ID-007. La verificación por correo real permanece deshabilitada. M0 y M1 continúan abiertos.

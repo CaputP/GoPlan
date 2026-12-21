@@ -14,7 +14,6 @@ import 'profile_preview.dart';
 const syntheticEmail = 'alex@students.universidad-a.example';
 const testOnlyOtp = '123456';
 const _verificationId = 'c0000000-0000-4000-8000-000000000001';
-const _challengeId = 'c0000000-0000-4000-8000-000000000002';
 const verificationPreviewUser = AuthUser(
   id: 'a0000000-0000-4000-8000-000000000001',
   loginEmail: 'alex@ejemplo.test',
@@ -39,6 +38,8 @@ class VerificationPreviewApi extends PreviewApi implements VerificationApi {
   DateTime serverTime;
   ApiException? readFailure;
   ApiException? issueFailure;
+  ApiException? confirmFailure;
+  ApiException? manualFailure;
   bool issueCommitsBeforeFailure = false;
   bool manualOnConfirm = false;
   int reads = 0;
@@ -72,6 +73,8 @@ class VerificationPreviewApi extends PreviewApi implements VerificationApi {
     await super.me(token);
     issues++;
     if (issueFailure != null && !issueCommitsBeforeFailure) throw issueFailure!;
+    final challengeId =
+        'd0000000-0000-4000-8000-${issues.toString().padLeft(12, '0')}';
     university = VerificationSummary(
       status: university.approval != null ? 'approved' : 'pending',
       approval: university.approval,
@@ -82,7 +85,7 @@ class VerificationPreviewApi extends PreviewApi implements VerificationApi {
         requestedAt: serverTime,
       ),
       challenge: UniversityActiveChallenge(
-        id: _challengeId,
+        id: challengeId,
         expiresAt: serverTime.add(const Duration(minutes: 10)),
         resendAvailableAt: serverTime.add(const Duration(seconds: 60)),
         deliveryStatus: issueCommitsBeforeFailure ? 'uncertain' : 'accepted',
@@ -91,7 +94,7 @@ class VerificationPreviewApi extends PreviewApi implements VerificationApi {
     if (issueFailure != null) throw issueFailure!;
     return UniversityChallengeReceipt(
       verificationId: _verificationId,
-      challengeId: _challengeId,
+      challengeId: challengeId,
       expiresAt: university.challenge!.expiresAt,
       resendAfterSeconds: 60,
       serverTime: serverTime,
@@ -106,6 +109,14 @@ class VerificationPreviewApi extends PreviewApi implements VerificationApi {
   ) async {
     await super.me(token);
     confirmations++;
+    if (confirmFailure != null) throw confirmFailure!;
+    if (challengeId != university.challenge?.id) {
+      throw const ApiException(
+        ApiFailure.http,
+        statusCode: 409,
+        code: 'CHALLENGE_UNAVAILABLE',
+      );
+    }
     if (code != testOnlyOtp) {
       throw const ApiException(
         ApiFailure.http,
@@ -139,6 +150,7 @@ class VerificationPreviewApi extends PreviewApi implements VerificationApi {
   Future<void> requestUniversityReview(String token) async {
     await super.me(token);
     manualRequests++;
+    if (manualFailure != null) throw manualFailure!;
     university = VerificationSummary(
       status: university.approval != null ? 'approved' : 'pending',
       approval: university.approval,
