@@ -1,8 +1,10 @@
 # GP-ID-005 · Validación física de la cancelación
 
-**Pendiente de ejecución por el operador.** El recorrido usa el [escenario sintético](../../../test/fixtures/verification_preview.dart) con una solicitud pendiente y un reloj que avanza mientras la aplicación está abierta. El perfil, la sesión y las respuestas viven en memoria. No inicia sesión en Google, no consulta un buzón ni conecta a NestJS. Las pruebas HTTP y PostgreSQL se ejecutan por separado según la [evidencia](README.md).
+**Instalación verificada. Recorrido pendiente.** El recorrido usa el [escenario sintético](../../../test/fixtures/verification_preview.dart) con una solicitud pendiente y un reloj que avanza mientras la aplicación está abierta. El perfil, la sesión y las respuestas viven en memoria. No inicia sesión en Google, no consulta un buzón ni conecta a NestJS. Las pruebas HTTP y PostgreSQL se ejecutan por separado según la [evidencia](README.md).
 
-## Preparación
+## Preparación de un dispositivo limpio
+
+En el teléfono que ya recibió la [actualización autorizada](README.md#instalación-física-de-la-variante-sintética), pasar directamente al [recorrido](#recorrido). No repetir la instalación.
 
 Usar un único teléfono Android de pruebas con depuración USB autorizada. La variante debug comparte el identificador `pe.goplan.app`. Si existe GoPlan, incluso en otro perfil, hay datos retenidos o la consulta resulta inconclusa, detener la instalación y usar otro teléfono limpio. Un emulador aislado permite seguir probando la interfaz sin acreditar la validación física. No desinstalar, borrar datos ni reemplazar la aplicación sin autorización. Los comandos se ejecutan en PowerShell desde la raíz con Flutter y ADB en el PATH. No publicar el APK ni registrar el identificador del dispositivo.
 

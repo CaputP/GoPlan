@@ -16,7 +16,13 @@ Las [dos regresiones nuevas](../../../test/verification_test.dart) comprueban el
 | `flutter test --no-pub --reporter expanded` | 79/79, incluidas las 25 de verificación |
 | `flutter build apk --debug --no-pub --target=test/fixtures/verification_preview.dart --dart-define=GP_VERIFICATION_PREVIEW=pending` | Compilación correcta, 94,9 s de Gradle, 240 386 186 bytes. AAPT confirmó `pe.goplan.app`, variante debug y arquitecturas ARM de 32 y 64 bits y x86_64. Persisten avisos de acceso nativo Java y del lector XML del SDK. |
 
-**Validación física pendiente.** Windows detectó una interfaz ADB operativa. La única conexión figura como `unauthorized` incluso después de reconectar ADB. No fue posible comprobar si GoPlan ya estaba instalado. No se instaló, sustituyó ni desinstaló ningún APK, no se borraron datos y no se tomaron capturas del teléfono. Las capturas inferiores corresponden al emulador del incremento anterior. [Procedimiento de validación física](ANDROID_QA.md).
+### Instalación física de la variante sintética
+
+El primer intento se detuvo por `unauthorized`. Tras autorizar el enlace USB se confirmó GoPlan instalado en Android 13 (API 33, ARM64, ancho lógico aproximado de 360 dp). El operador autorizó actualizar esa instalación para la prueba.
+
+- El APK previo y el de QA eran debug, `pe.goplan.app` 1.0.0, compilación 1. Tenían distinto contenido. Se verificaron las firmas de ambos APK con `apksigner` y se confirmó el mismo certificado. Se conservó fuera de Git una copia local verificada del APK previo, sin extraer datos de la aplicación.
+- Se instaló por actualización la variante `pending` de [9eedd9f](https://github.com/CaputP/GoPlan/commit/9eedd9f081d070fa0bae52ea6d6c3e1726447e8a) sin desinstalación ni borrado. Se confirmó que el APK instalado coincide con el candidato y que el UID de la aplicación se mantuvo. No se inspeccionaron datos personales ni se comprobó la sesión de la instalación previa.
+- **Pendiente de validación funcional en el teléfono.** Las capturas inferiores corresponden al emulador. [Recorrido de validación física](ANDROID_QA.md#recorrido).
 
 ## Cancelación y regreso a GoPlan
 
