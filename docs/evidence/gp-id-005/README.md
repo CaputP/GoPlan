@@ -26,6 +26,8 @@ El primer intento se detuvo por `unauthorized`. Tras autorizar el enlace USB se 
 
 ### Recorrido físico con datos sintéticos
 
+**Dirección aceptó este recorrido en Android 13 el 22 de diciembre de 2026.** La aceptación cubre la interfaz y el ciclo de vida con el adaptador en memoria. Las pruebas de API y PostgreSQL se documentan [por separado](#resultados-del-incremento). GP-ID-005 sigue en `Review`.
+
 El operador realizó las pruebas iniciales de navegación y escritura. A petición suya, se continuó por ADB sobre el mismo teléfono y APK, comprobando que GoPlan estuviera en primer plano antes de interactuar con el formulario. Las tres capturas muestran solo el área de la aplicación sin las barras del sistema. El 18 de diciembre visible en la revisión manual corresponde a la fecha simulada del escenario. El recorrido se ejecutó el 21 y 22 de diciembre en Lima.
 
 | Acción | Resultado comprobado en Android 13 |
@@ -88,7 +90,7 @@ Las [pruebas de PostgreSQL](../../../backend/test/database/university-verificati
 
 Las [pruebas móviles](../../../test/verification_test.dart) simulan la pérdida de respuesta antes y después de confirmar la cancelación. Si también falla el GET, la app impide escribir hasta reconciliar. Un diálogo antiguo no cancela una solicitud posterior. La prueba de segundo plano recorre los estados `inactive → hidden → paused → hidden → inactive → resumed`. La primera ejecución de cuatro casos omitía estados intermedios y Flutter rechazó la transición. Al corregir la secuencia pasaron los cuatro. También se corrigió una advertencia de llaves en el adaptador de prueba.
 
-Queda pendiente la revisión de Dirección y el CI del futuro PR. Los límites agregados adicionales de producción, los dominios reales, la retención, los canales y la entrega de correo siguen pendientes. No se activaron FCM, verificación de edad, acceso social ni acciones de GP-ID-006.
+La revisión del código y el resultado de CI se siguen en el PR. Los límites agregados adicionales de producción, los dominios reales, la retención, los canales y la entrega de correo siguen pendientes. No se activaron FCM, verificación de edad, acceso social ni acciones de GP-ID-006.
 
 ## Revisión de Flutter del 21 de diciembre
 
@@ -168,7 +170,7 @@ La primera ejecución de migraciones pasó 65 de 79 pruebas. La limpieza de cuot
 | 058 | Dos avisos únicos a 30 y 7 días, cancelación al sustituir o revocar. Selección, reserva, entrega y reintentos pertenecen a GP-ID-007. |
 | 070 | Regresión local con lockfiles. El CI remoto de esta rama queda pendiente del PR. Los workflows se ejecutan en PR a main y en pushes a main. |
 
-Se conservan los contratos de `/health` y `/ready`. La edad sigue sin verificarse y las capacidades sociales permanecen denegadas. Los límites agregados del ADR son valores de prueba pendientes de ratificación. Los dominios reales, la retención, el proveedor y QA-M1-072 siguen pendientes. No se recopilaron documentos ni se enviaron correos.
+Se conservan los contratos de `/health` y `/ready`. La edad sigue sin verificarse y las capacidades sociales permanecen denegadas. Dirección aprobó los límites agregados del ADR exclusivamente para desarrollo y pruebas sintéticas. Los límites de producción, los dominios reales, la retención, el proveedor y QA-M1-072 siguen pendientes. No se recopilaron documentos ni se enviaron correos.
 
 ## Reproducción visual en Android
 

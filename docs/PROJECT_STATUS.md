@@ -1,6 +1,6 @@
 # Estado de GoPlan
 
-Última actualización del 21 de diciembre de 2026 en `CaputP/GoPlan`.
+Última actualización del 22 de diciembre de 2026 en `CaputP/GoPlan`.
 
 ## M0 · Base técnica
 
@@ -519,7 +519,7 @@ Con la evidencia física y los CI de integración acreditados, GP-ID-004 queda `
 
 ## GP-ID-005 · Verificación universitaria híbrida
 
-Estado `Review`. Rama `feature/GP-ID-005-university-verification` creada desde `24db5c4403b9744c95a8dbbf52e690e85a00e784`. Dirección aprueba [GP-DEC-040–049](DECISIONS.md#decisiones-aprobadas-para-gp-id-005). [ADR-0014](adr/ADR-0014-verificacion-universitaria-otp.md) recoge el protocolo y los límites agregados propuestos para pruebas.
+Estado `Review`. Rama `feature/GP-ID-005-university-verification` creada desde `24db5c4403b9744c95a8dbbf52e690e85a00e784`. Se mantienen [GP-DEC-040–049](DECISIONS.md#decisiones-aprobadas-para-gp-id-005). El 22 de diciembre de 2026 Dirección aprobó [ADR-0014](adr/ADR-0014-verificacion-universitaria-otp.md) exclusivamente para desarrollo y pruebas sintéticas y aceptó el [recorrido físico en Android 13](evidence/gp-id-005/README.md#recorrido-físico-con-datos-sintéticos) registrado en [`f5d3561`](https://github.com/CaputP/GoPlan/commit/f5d3561e80a3ab14b393332f57c4d95d4a8d707d).
 
 - Las cinco rutas de D05 §7.2–7.5 y §8.2 admiten correo institucional con OTP, confirmación, cancelación de la solicitud de correo, solicitud manual sin documentos y consulta de estado propio. La vía automática exige titularidad del correo y una política que acredite matrícula vigente. Los casos mixtos, insuficientes o en conflicto quedan en revisión sin exponer otras cuentas.
 - La migración `university_v1` incorpora dominios sintéticos, verificaciones, eventos, desafíos HMAC, cuotas persistentes y avisos únicos a 30 y 7 días. El vencimiento se calcula en hora de Lima y el cambio de universidad invalida los registros vinculados dentro de la misma transacción. Se conservan autenticación, sesiones, edad independiente y acceso social denegado.
@@ -544,4 +544,4 @@ Se corrigió el adaptador de pruebas para rechazar el cambio de correo durante e
 
 La dificultad inicial de escritura no se reprodujo después. Se añadió una regresión de foco y entrada de texto durante la espera de emisión. Pasaron 80/80 pruebas Flutter, el análisis y el formato de 28 archivos. GP-ID-005 permanece en `Review`.
 
-Quedan pendientes la revisión técnica y el CI del futuro PR. Workspace directo está diferido. La cola y las decisiones manuales corresponden a GP-ID-006 y el envío de avisos a GP-ID-007. La verificación por correo real permanece deshabilitada. M0 y M1 continúan abiertos.
+La integración requiere revisión del PR y comprobaciones de CI satisfactorias. Las [decisiones de producción](adr/ADR-0014-verificacion-universitaria-otp.md#consecuencias-y-pendientes) siguen pendientes, incluidas las cuotas operativas, los dominios y políticas reales, la gestión de claves, el correo y la retención. Workspace directo está diferido. La cola y las decisiones manuales corresponden a GP-ID-006 y el envío de avisos a GP-ID-007. La verificación por correo real permanece deshabilitada. M0 y M1 continúan abiertos.

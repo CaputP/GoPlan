@@ -1,6 +1,6 @@
 # GoPlan — Registro de decisiones
 
-Actualización: **2026-12-12**.
+Actualización: **2026-12-22**.
 
 Dirección técnica (usuario) ratificó las decisiones base en la solicitud de correcciones de GP-BASE-001. Se registran como **aceptadas**, separando su aprobación arquitectónica del estado del código. La ratificación no acepta la historia, no acredita funcionalidades ni sustituye las validaciones posteriores.
 
@@ -166,7 +166,7 @@ Dirección acepta para el MVP la estrategia de almacenamiento privado, normaliza
 
 ## Decisiones aprobadas para GP-ID-005
 
-Dirección autoriza la verificación universitaria híbrida con datos sintéticos. Los identificadores GP-DEC-047 a GP-DEC-049 estaban disponibles al registrar la ampliación de GP-ID-005.
+El 22 de diciembre de 2026 Dirección aprobó [ADR-0014](adr/ADR-0014-verificacion-universitaria-otp.md) exclusivamente para desarrollo y pruebas sintéticas de GP-ID-005 y aceptó la [validación física en Android 13](evidence/gp-id-005/README.md#recorrido-físico-con-datos-sintéticos). La historia continúa en `Review`. Se mantienen las decisiones GP-DEC-040 a GP-DEC-049.
 
 | ID | Estado | Decisión |
 | --- | --- | --- |
@@ -181,7 +181,9 @@ Dirección autoriza la verificación universitaria híbrida con datos sintético
 | GP-DEC-048 | Aprobada | La emisión exige `expectedVerificationId`. Usar `null` al iniciar y el ID de la solicitud pendiente al reenviar. Rechazar las operaciones desactualizadas antes de emitir. |
 | GP-DEC-049 | Aprobada | Esperar 60 segundos desde la última emisión de la cuenta, incluso al cancelar o cambiar el correo. Conservar todas las cuotas acumuladas por cuenta, correo y origen. |
 
-Dirección ratifica OTP criptográfico de seis dígitos, 10 minutos de vigencia, máximo cinco intentos por desafío, reenvío después de 60 segundos y máximo cinco emisiones por hora por cuenta y correo institucional. El código se persiste exclusivamente mediante HMAC ligado al desafío. Los límites adicionales y el adaptador simulado se detallan en [ADR-0014](adr/ADR-0014-verificacion-universitaria-otp.md); los límites adicionales de operación real y proveedor quedan pendientes. El cambio de universidad reevalúa la verificación vinculada y los avisos en la misma transacción de perfil conforme a GP-DEC-036. La política de cambios de identidad y edad para evidencia manual se coordina en GP-ID-006. El acceso social conserva su denegación.
+Dirección ratifica OTP criptográfico de seis dígitos, 10 minutos de vigencia, máximo cinco intentos por desafío, reenvío después de 60 segundos y máximo cinco emisiones por hora por cuenta y correo institucional. El código se persiste exclusivamente mediante HMAC ligado al desafío. El cambio de universidad reevalúa la verificación vinculada y los avisos en la misma transacción de perfil conforme a GP-DEC-036. La política de cambios de identidad y edad para evidencia manual se coordina en GP-ID-006. El acceso social sigue bloqueado.
+
+**Producción pendiente.** Los valores de prueba de las cuotas agregadas y el correo simulado se limitan al alcance aprobado. Quedan por ratificar las cuotas operativas, la política de matrícula y normalización por dominio real, el tratamiento de aprobaciones históricas ante cambios de catálogo, el proveedor y los canales de entrega, la gestión de claves, la retención y el procedimiento y evidencia de revisión manual.
 
 ## Control de cambios
 
