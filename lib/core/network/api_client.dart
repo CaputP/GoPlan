@@ -15,6 +15,7 @@ class ApiException implements Exception {
     this.statusCode,
     this.retryAfter,
     this.fieldErrors = const {},
+    this.code,
   });
 
   factory ApiException.fromDio(DioException error) => switch (error.type) {
@@ -38,6 +39,13 @@ class ApiException implements Exception {
         ? int.tryParse(values.single)
         : null;
     final fieldErrors = <String, String>{};
+    final data = response?.data;
+    final errorCode = switch (data) {
+      {'error': {'code': final String code}}
+          when RegExp(r'^[A-Z][A-Z_0-9]{0,63}$').hasMatch(code) =>
+        code,
+      _ => null,
+    };
     if (response?.data case {'error': {'fields': final List<Object?> fields}}) {
       for (final field in fields) {
         if (field case {'field': final String name, 'code': final String code}
@@ -58,6 +66,7 @@ class ApiException implements Exception {
           ? Duration(seconds: seconds)
           : null,
       fieldErrors: Map.unmodifiable(fieldErrors),
+      code: errorCode,
     );
   }
 
@@ -65,6 +74,7 @@ class ApiException implements Exception {
   final int? statusCode;
   final Duration? retryAfter;
   final Map<String, String> fieldErrors;
+  final String? code;
 
   String get message => switch (failure) {
     ApiFailure.timeout => 'El servicio tardó demasiado en responder.',

@@ -8,6 +8,7 @@ import '../features/auth/sign_in_screen.dart';
 import '../features/foundation/diagnostics_screen.dart';
 import '../features/foundation/home_screen.dart';
 import '../features/profile/profile_screen.dart';
+import '../features/verification/verification_screen.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   const diagnosticsPath = '/diagnostico';
@@ -24,13 +25,15 @@ final routerProvider = Provider<GoRouter>((ref) {
         pendingInitialRestore = false;
         if (path == '/' && phase == AuthPhase.signedIn) return '/cuenta';
       }
-      if ((path == '/cuenta' || path == '/cuenta/editar') &&
+      if ((path == '/cuenta' ||
+              path == '/cuenta/editar' ||
+              path == '/cuenta/verificaciones') &&
           (phase == AuthPhase.signedOut ||
               phase == AuthPhase.restoreUnavailable)) {
         return '/acceso';
       }
       if (path == '/acceso' && phase == AuthPhase.signedIn) return '/cuenta';
-      if (path == '/cuenta/editar' &&
+      if ((path == '/cuenta/editar' || path == '/cuenta/verificaciones') &&
           phase == AuthPhase.signedIn &&
           authRefresh.value.user?.profileComplete != true) {
         return '/cuenta';
@@ -55,6 +58,10 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: 'editar',
                 builder: (_, _) => const AccountScreen(editing: true),
+              ),
+              GoRoute(
+                path: 'verificaciones',
+                builder: (_, _) => const VerificationScreen(),
               ),
             ],
           ),

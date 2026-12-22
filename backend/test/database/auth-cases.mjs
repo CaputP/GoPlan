@@ -17,6 +17,7 @@ import {
 import { AuthService } from '../../dist/auth/auth.service.js';
 import { GoogleChallengeRepository } from '../../dist/auth/google-challenge.repository.js';
 import { DatabaseModule } from '../../dist/database/database.module.js';
+import { DatabaseService } from '../../dist/database/database.service.js';
 import {
   GOOGLE_TOKEN_VERIFIER,
   GoogleIdTokenVerifier,
@@ -26,6 +27,10 @@ import { SessionRepository } from '../../dist/identity/session.repository.js';
 import { queueBehindLock } from './identity-cases.mjs';
 import { createHttpAdapter } from '../../dist/auth/profile-transport.js';
 import { testProfileCases } from './profile-cases.mjs';
+import { UniversityVerificationService } from '../../dist/university-verification/university-verification.service.js';
+import { UNIVERSITY_MAILER } from '../../dist/university-verification/verification-mailer.js';
+import { UNIVERSITY_VERIFICATION_CONFIG } from '../../dist/university-verification/verification-config.js';
+import { testUniversityVerificationCases } from './university-verification-cases.mjs';
 
 const webId = 'fixture-web.apps.googleusercontent.com';
 const androidId = 'fixture-android.apps.googleusercontent.com';
@@ -73,12 +78,29 @@ export async function testAuthCases(
       throw new Error('Off-line fixture certificates unavailable');
     return certificates;
   });
+  const universityHmacKey = randomBytes(32);
+  const deliveredMessages = new Map();
+  let deliveryOutcome = 'accepted';
+  const universityMailer = {
+    async send(message) {
+      deliveredMessages.set(message.challengeId, message);
+      const outcome = deliveryOutcome;
+      deliveryOutcome = 'accepted';
+      return outcome;
+    },
+  };
   class SyntheticAuthModule {}
   Module({
     imports: [DatabaseModule, IdentityModule],
     providers: [
       AuthService,
       GoogleChallengeRepository,
+      UniversityVerificationService,
+      { provide: UNIVERSITY_MAILER, useValue: universityMailer },
+      {
+        provide: UNIVERSITY_VERIFICATION_CONFIG,
+        useValue: { enabled: true, hmacKey: universityHmacKey },
+      },
       { provide: GOOGLE_TOKEN_VERIFIER, useValue: verifier },
       { provide: APP_FILTER, useClass: AuthTransportFilter },
     ],
@@ -1048,5 +1070,21 @@ export async function testAuthCases(
     exchange,
     me,
     logout,
+  });
+  await testUniversityVerificationCases(t, {
+    admin,
+    application,
+    request,
+    exchange,
+    me,
+    logout,
+    deliveredMessages,
+    universityHmacKey,
+    verificationService: app.get(UniversityVerificationService),
+    databaseService: app.get(DatabaseService),
+    setDeliveryOutcome: (outcome) => {
+      deliveryOutcome = outcome;
+    },
+    appLogs,
   });
 }

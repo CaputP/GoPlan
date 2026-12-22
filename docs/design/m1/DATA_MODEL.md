@@ -1,7 +1,7 @@
 # GoPlan — Documento 04: Modelo de datos de identidad
 
 **Código:** GP-DAT-001 | **Versión:** 0.1 | **Fecha:** 2026-12-06\
-**Estado:** GP-ID-002 aplica el subconjunto inicial de identidad. GP-ID-003 agrega los desafíos OAuth de §4.13. Las demás tablas y políticas conservan el estado de propuesta.\
+**Estado:** GP-ID-002 aplica el subconjunto inicial de identidad. GP-ID-003 agrega los desafíos OAuth, GP-ID-004 la foto privada y GP-ID-005 la verificación universitaria sintética con cancelación. Las tablas y políticas de historias posteriores permanecen propuestas.\
 **Ámbito:** M1 — Identidad y verificación.\
 **Historias:** GP-REQ-001, GP-TECH-001, GP-DB-002 y GP-ID-001 (padre; desglose propuesto en SDD §10).\
 **Fuentes:** GP-SRS-001 v0.1, GP-SDD-001 v0.1 §§3–10, GP-DEC-010–015, ADR-0008 y ratificación expresa de ADR-0010/0011 en Dirección y Arquitectura. Línea base documental conocida: main `e7031ad7c3b8255906d428a87792e287f081536e`.
@@ -147,7 +147,7 @@ Token opaco aleatorio de al menos 256 bits; digest SHA-256 del token (no de una 
 | method | text | NN; google_workspace, institutional_email, manual |
 | university_id | uuid | FK universities.id; NN para university; NULL para age |
 | institutional_email | text | NULL; privado; solo cuando corresponda a prueba institucional |
-| institutional_email_key | text | NULL; clave de comparación privada, normalización D/P |
+| institutional_email_key | text | NULL; clave de comparación privada para los dominios sintéticos con normalización definida en ADR-0014 |
 | status | text | NN; pending, approved, rejected, cancelled, superseded, revoked |
 | requested_at | timestamptz | NN |
 | decided_at | timestamptz | NULL |
@@ -158,7 +158,9 @@ Token opaco aleatorio de al menos 256 bits; digest SHA-256 del token (no de una 
 
 La expiración es **estado efectivo calculado**, no una mutación imprescindible para denegar acceso. La BD conserva el resultado histórico. Solo una solicitud pendiente por `(user_id,type)`; solo una aprobación no sustituida/revocada por `(user_id,type)`. Usar índices únicos parciales sobre status='pending' y status='approved'; al renovar, cerrar aprobación anterior como superseded y aprobar nueva dentro de la misma transacción. Una renovación pendiente no cancela aprobación vigente. Los eventos conservan historial de las decisiones aunque cambie el estado de la fila. Una aprobación vencida sigue siendo histórica; su estado calculado es expired, y no habilita operaciones. No permitir aprobación por el propio usuario; `reviewer_id <> user_id` cuando no nulo. Edad solo `manual`; universidad puede usar cualquiera de los tres métodos conforme a política. No guardar documento, DNI, imagen, biometría ni texto libre de evidencia. La verificación manual y la auditoría se confirman juntas.
 
-Para impedir aprobación automática duplicada por correo institucional, propuesta: clave de comparación de correo canónico bajo índice único parcial sobre las aprobaciones universitarias que tengan correo probado. No fusionar cuentas ni revelar existencia a terceros. Una coincidencia histórica/vencida requiere resolución autorizada (la restricción puede conservar el bloqueo hasta revisión). Si se adopta HMAC en lugar de clave de texto, documentar rotación y colisiones; si se normaliza el local-part de forma conservadora, comprobar reglas del proveedor. No declarar ya aprobada una política de conservación de correos. La revisión presencial/remota, evidencia admisible y plazo de retención siguen P.
+GP-DEC-043 ratifica impedir aprobaciones duplicadas por correo institucional. Se usa clave de comparación canónica privada bajo índice único parcial sobre aprobaciones universitarias. Una coincidencia histórica de otra cuenta requiere resolución autorizada; el servicio serializa la comprobación y preserva el historial. La política de los dominios sintéticos y la futura normalización institucional se describen en ADR-0014. La revisión presencial/remota, evidencia admisible y plazo de retención siguen P.
+
+**Cancelación del titular (GP-DEC-047).** Bajo bloqueo de cuenta, la solicitud universitaria propia de método `institutional_email` pasa de `pending` a `cancelled` con `ended_at` y `reason_code = USER_CANCELLED`. En la misma transacción se invalidan todos sus desafíos sin consumir aún válidos y se registra un único evento de usuario `cancelled` con origen, destino, hora y motivo. El historial conserva los intentos. No se modifica una aprobación previa, su vencimiento ni sus avisos. Repetir esta cancelación no genera otra transición. El estado efectivo se vuelve a calcular con el historial restante.
 
 ### 4.8 verification_events — historial de revisión
 
@@ -186,11 +188,14 @@ Append-only para rol de ejecución: INSERT/SELECT limitados, sin UPDATE/DELETE o
 | code_digest | bytea | NN; HMAC con clave de servidor, no hash simple de 6 dígitos |
 | created_at | timestamptz | NN |
 | expires_at | timestamptz | NN |
-| attempts | smallint | NN, >= 0 |
+| attempts | smallint | NN, 0–5 |
 | consumed_at | timestamptz | NULL |
 | invalidated_at | timestamptz | NULL |
+| delivery_status | text | NN; dispatching, accepted, uncertain, failed |
 
-Ligado a solicitud y titular; un desafío activo por solicitud (índice parcial sobre consumed_at/invalidated_at nulos, invalidar previo incluso si vencido antes de reemitir). Propuesta del SDD: 6 dígitos, 10 minutos, máximo 5 intentos, 60 s entre envíos; aún valores D/P para D05. Verificar vigencia y titular, incrementar intento fallido y consumir éxito en transacción; persistir el contador aunque el intento sea rechazado. No reiniciar límites de abuso globales mediante reenvío. HMAC ligado a identificador del desafío y código; clave fuera de repositorio. Límites agregados por cuenta/correo/origen y proveedor de envío pendientes; en CI transporte falso no accesible en producción. No retornar código en API real ni loguear correo/código/digest.
+Ligado a solicitud y titular; un desafío activo por solicitud (índice parcial sobre consumed_at/invalidated_at nulos, invalidar previo incluso si vencido antes de reemitir). Valores ratificados: 6 dígitos, 10 minutos, máximo 5 intentos, 60 s entre envíos. La BD comprueba vigencia fija, número de intentos y exclusión mutua de consumo/invalidez. Verificar vigencia y titular, incrementar intento fallido y consumir éxito en transacción; persistir el contador aunque el intento sea rechazado. No reiniciar límites de abuso mediante reenvío. HMAC de 32 bytes ligado a identificador del desafío y código; clave fuera de repositorio. El estado de entrega distingue aceptación simulada, incertidumbre y fallo conocido sin exponer credenciales. No retornar código por API ni loguear correo/código/digest.
+
+GP-DEC-048 usa el ID de `verifications` como precondición de escritura. `expectedVerificationId` pertenece al contrato HTTP y no requiere otra columna. Por GP-DEC-049, la última emisión se calcula sobre todos los desafíos universitarios del titular, incluidas solicitudes cerradas y entregas fallidas. Sumar 60 s a la última fecha de creación determina el primer instante posible de nueva emisión. Las cuotas acumuladas por cuenta, correo y origen siguen aplicándose. Invalidar el desafío o completar una entrega tardía no borra la reserva. Se reutiliza `university_v1` sin cambiar migraciones aplicadas ni privilegios.
 
 ### 4.10 user_roles — asignación administrativa
 
@@ -258,6 +263,12 @@ La migración de GP-ID-004 amplía el esquema mediante `google_identities.google
 
 El candidato Google se obtiene únicamente de claims previamente validados. La foto propia o importada se normaliza fuera de los bloqueos de la base y se guarda tras comprobar sesión y titularidad. La sustitución y la actualización de `profiles.photo_ref` se ejecutan en la misma transacción. `goplan_app` recibe SELECT y permisos de inserción y actualización limitados a las columnas requeridas. La gestión de DDL corresponde al migrador. El índice de catálogo por `(name, id)` con collation C para filas habilitadas soporta la paginación estable. [ADR-0013](../../adr/ADR-0013-fotografias-privadas-perfil.md)
 
+### 4.15 Incremento de verificación universitaria (GP-ID-005)
+
+La migración `university_v1` implementa las tablas `verifications`, `verification_events`, `email_challenges`, `renewal_notices` y `university_verification_rate_events`, y añade cuatro dominios sintéticos a `university_domains`. Las restricciones de estado, FK, fechas, digest, índices únicos parciales y permisos de columna se verifican en el esquema efectivo. `goplan_app` puede insertar eventos y leerlos, con UPDATE/DELETE denegados. Los permisos de decisión de revisor se reservan para GP-ID-006. Los avisos se registran y cancelan en transacción; su procesamiento se difiere a GP-ID-007.
+
+El ledger persistente `university_verification_rate_events` contiene `id uuid`, `operation` (`issue`, `confirm`, `manual`), `account_digest bytea` de 32 bytes, `email_digest bytea` de 32 bytes o null, `origin_digest bytea` de 32 bytes y `occurred_at timestamptz`. Los índices por operación, digest e instante soportan las cuotas de ventana móvil y la limpieza por fecha. Los bloqueos de cuota se adquieren en orden estable. Los digests se usan únicamente para control de abuso. Los límites adicionales de desarrollo/pruebas y la política de renovación están en [ADR-0014](../../adr/ADR-0014-verificacion-universitaria-otp.md).
+
 ## 5. Índices e integridad
 
 | Tabla | Restricción/índice candidato | Propósito |
@@ -267,7 +278,7 @@ El candidato Google se obtiene únicamente de claims previamente validados. La f
 | university_domains | UNIQUE(domain), INDEX(university_id) | Política exacta |
 | sessions | UNIQUE(token_digest), INDEX(user_id,revoked_at), INDEX(absolute_expires_at) | Consulta/revocación y limpieza |
 | verifications | UNIQUE(user_id,type) WHERE status='pending'; UNIQUE(user_id,type) WHERE status='approved' | Evitar pendientes y aprobaciones duplicadas |
-| verifications | UNIQUE(institutional_email_key) WHERE type='university' AND status='approved' AND institutional_email_key IS NOT NULL (P) | Colisiones de correo, sin fusión |
+| verifications | UNIQUE(institutional_email_key) WHERE type='university' AND status='approved' AND institutional_email_key IS NOT NULL | Colisiones de correo, sin fusión (GP-DEC-043) |
 | verifications | INDEX(user_id,type,requested_at DESC), INDEX(status,requested_at), INDEX(university_id), INDEX(reviewer_id) | Historial, cola y referencias |
 | verification_events | INDEX(verification_id,occurred_at,id), INDEX(actor_id) | Historial ordenado |
 | email_challenges | UNIQUE(verification_id) WHERE consumed_at IS NULL AND invalidated_at IS NULL | Desafío no sustituido único |
@@ -285,7 +296,7 @@ Usar FK RESTRICT/NO ACTION por defecto; no borrar histórico automáticamente. L
 
 - `profileComplete`: seis datos requeridos según SRS, no flag suministrado por cliente.
 - Universidad: aprobación del tipo university coherente con universidad actual, no revocada/sustituida, instante actual estrictamente anterior al vencimiento; evaluación de cambios de dominio/evidencia conforme a política. Edad: aprobación manual correspondiente a la identidad y fecha vigentes, no revocada/sustituida, 18 cumplidos. Ninguna aprobación por separado habilita acceso social.
-- Renovación: cada seis meses (A); cálculo calendario desde aprobación (D/P). Propuesta D: aritmética en America/Lima con ajuste al último día del mes cuando no exista el día original, conservar hora local de aprobación; instante final en UTC. Probar 31 de agosto y años bisiestos. Edad usa fecha civil local; tratamiento exacto del cumpleaños del 29 de febrero en año no bisiesto pendiente de ratificación jurídica/producto; usar evaluación conservadora de pruebas hasta resolver, no afirmar regla legal.
+- GP-DEC-045 aprueba la renovación cada seis meses calendario desde la aprobación en America/Lima y la ventana anticipada de 30 días. Se conserva la hora local y se ajusta al último día del mes si no existe el día original. El instante final se expresa en UTC. Probar 31 de agosto y años bisiestos. Edad usa fecha civil local; tratamiento exacto del cumpleaños del 29 de febrero en año no bisiesto pendiente de ratificación jurídica/producto; usar evaluación conservadora de pruebas hasta resolver, no afirmar regla legal.
 - Perfil completo pendiente: mapa reducido autorizado por GP-DEC-014, sin identidad de participantes ni coordenadas exactas, solo en M2. Menor confirmado, perfil incompleto, rechazado/vencido: regla detallada de mapa aún P; denegar por defecto cualquier permiso no resuelto. No implementar mapa en M1. Suspendido/eliminado no tiene permisos sociales. Soporte/derechos por canal seguro aun sin sesión social.
 
 ### 6.2 Operaciones atómicas
@@ -371,6 +382,6 @@ Fuente: `GoPlan_M1_Paquete_Documental_v0.1.zip`, entrada `GoPlan_D04_Modelo_de_D
 
 [SRS vigente](../../requirements/SRS.md) · [SDD](SDD.md) · [D04](DATA_MODEL.md) · [D05](API_CONTRACTS.md) · [D06](TEST_PLAN.md) · [D07](IMPLEMENTATION_BACKLOG.md) · [ADR-0010](../../adr/ADR-0010-migraciones-formales.md) · [ADR-0011](../../adr/ADR-0011-sesiones-opacas.md)
 
-Se conservan versión, fecha, identificadores y estado propuesto del original. Se aclara ausencia de refresh propio como D conforme a D06 §14; en D04 se evita extender la columna de decisión A a ese detalle. Renovación cada seis meses permanece A; el cálculo calendario y sus límites siguen D/P. Las rutas Workspace, valores OTP, roles, modalidad/evidencia de revisión, foto propia, ventanas de renovación y calendario siguen pendientes. No se ejecutaron SQL, comandos ni pruebas del documento.
+Se conservan versión, fecha, identificadores y estado propuesto del original. Se aclara ausencia de refresh propio como D conforme a D06 §14; en D04 se evita extender la columna de decisión A a ese detalle. La incorporación documental original no ejecutó SQL ni pruebas. GP-DEC-035–039 y ADR-0013 cubren la fotografía de perfil. GP-DEC-040–049 y ADR-0014 actualizan OTP, cancelación, calendario y avisos. Workspace queda diferido. Los roles y el procedimiento de revisión permanecen pendientes.
 
 Se conservan las puertas G0–G4 de D07: integrar documentos no autoriza implementación ni datos reales y no cierra GP-REQ-001, GP-TECH-001 ni M0/M1. Los comentarios sobre futuras entregas reflejan la secuencia de elaboración original; los enlaces anteriores señalan sus documentos complementarios en esta consolidación.

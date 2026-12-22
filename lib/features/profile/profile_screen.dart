@@ -922,6 +922,11 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
             onPressed: () => context.go('/cuenta/editar'),
             child: const Text('Editar perfil'),
           ),
+          const SizedBox(height: 8),
+          ProfilePrimaryButton(
+            label: 'Verificaciones',
+            onPressed: () => context.go('/cuenta/verificaciones'),
+          ),
         ],
       ),
     ),

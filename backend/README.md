@@ -93,6 +93,19 @@ El módulo comprueba internamente la compatibilidad del esquema de identidad ant
 
 GP-ID-003 agrega una migración para desafíos y contadores OAuth. Aplícala de forma explícita en la base aislada. `POST /v1/auth/google/challenge` emite un nonce de cinco minutos y `POST /v1/auth/google` consume el desafío junto con la emisión de sesión. La configuración por defecto mantiene Google deshabilitado. El acceso real exige desarrollo local controlado y las precondiciones de [QA-M1-071](../docs/design/m1/ANDROID_OAUTH.md#qa-m1-071--prueba-controlada-con-google-real). [Contrato y errores](../docs/design/m1/API_CONTRACTS.md#5-autenticación-y-sesiones-adr-0011-y-adr-0012)
 
+### Verificación universitaria GP-ID-005
+
+Aplica el historial completo a una base aislada. Los dominios `.example` de A, B y C y la política sintética se describen en [ADR-0014](../docs/adr/ADR-0014-verificacion-universitaria-otp.md). El adaptador de correo simula aceptación exclusivamente en `development` o `test`, sin red ni salida de códigos. Los tests inyectan un adaptador capturable dentro del proceso de pruebas. Para habilitar las mutaciones de verificación sintética en una sesión local PowerShell, genera una clave efímera fuera de Git y del APK:
+
+```powershell
+$env:NODE_ENV = 'development'
+$env:UNIVERSITY_OTP_HMAC_KEY = (node -p "require('node:crypto').randomBytes(32).toString('hex')")
+npm run build
+npm start
+```
+
+Ejecuta desde `backend/` con las variables `DB_*` del proyecto aislado. Las operaciones requieren clave válida; la consulta de resumen conserva su disponibilidad con el esquema válido. Al terminar, detén el proceso y retira `UNIVERSITY_OTP_HMAC_KEY` del entorno. Una clave diferente invalida el HMAC de desafíos previos; la rotación operativa y el proveedor real siguen pendientes de aprobación. Las rutas de correo no están habilitadas para producción. [Contratos §7 y §8.2](../docs/design/m1/API_CONTRACTS.md#7-verificación-universitaria).
+
 ## Verificar
 
 Ejecuta estos comandos desde `backend/`:

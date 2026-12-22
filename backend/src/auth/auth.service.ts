@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { PoolClient } from 'pg';
+import { UniversityVerificationService } from '../university-verification/university-verification.service';
 import { IdentityRepository } from '../identity/identity.repository';
 import {
   idleTimeoutSeconds,
@@ -44,6 +45,8 @@ export class AuthService {
     @Inject(SessionRepository) private readonly sessions: SessionRepository,
     @Inject(GoogleChallengeRepository)
     private readonly challenges: GoogleChallengeRepository,
+    @Inject(UniversityVerificationService)
+    private readonly verification: UniversityVerificationService,
   ) {}
 
   async challenge(verifierDigest: string, source: string) {
@@ -90,7 +93,17 @@ export class AuthService {
 
   patchProfile(token: string, changes: ProfileChanges) {
     return this.sessions.withValidSession(token, async (client, userId, at) => {
+      const previousUniversity =
+        changes.universityId !== undefined
+          ? (await this.identities.readOwnProfile(client, userId)).universityId
+          : undefined;
       await this.identities.patchOwnProfile(client, userId, changes);
+      if (
+        changes.universityId !== undefined &&
+        previousUniversity !== changes.universityId
+      ) {
+        await this.verification.invalidateForProfileChange(client, userId, at);
+      }
       return this.ownProfile(client, userId, at);
     });
   }
@@ -181,7 +194,11 @@ export class AuthService {
       googlePhotoAvailable,
       profile,
       verifications: {
-        university: unstartedVerification(),
+        university: await this.verification.summaryForAccount(
+          client,
+          userId,
+          at,
+        ),
         age: unstartedVerification(),
       },
       capabilities: {
