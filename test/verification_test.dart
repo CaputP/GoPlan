@@ -271,6 +271,48 @@ void main() {
     },
   );
 
+  testWidgets(
+    'the resend field retains keyboard focus and input across ticks',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 800);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetViewInsets);
+      final api = VerificationPreviewApi();
+      await startEmail(api);
+      api.serverTime = api.serverTime.add(const Duration(seconds: 61));
+      api.issueFailure = rateLimit(4);
+      await openVerifications(tester, api);
+      await enter(tester, 'Correo institucional', syntheticEmail);
+      await press(tester, 'Solicitar un nuevo código');
+      final email = find.byKey(const ValueKey('Correo institucional'));
+      await tester.ensureVisible(email);
+      await tester.tap(email);
+      await tester.pump();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Reenviar en '), findsOneWidget);
+      for (final text in ['a', 'alex', 'alex@', syntheticEmail]) {
+        tester.testTextInput.updateEditingValue(
+          TextEditingValue(
+            text: text,
+            selection: TextSelection.collapsed(offset: text.length),
+          ),
+        );
+        await tester.pump(const Duration(seconds: 1));
+        final editable = tester.widget<EditableText>(
+          find.descendant(of: email, matching: find.byType(EditableText)),
+        );
+        expect(editable.focusNode.hasFocus, isTrue);
+        expect(editable.controller.text, text);
+        expect(tester.testTextInput.isVisible, isTrue);
+      }
+      expect(find.text('Solicitar un nuevo código'), findsOneWidget);
+      expect(api.issues, 2);
+    },
+  );
+
   testWidgets('a rejected address change keeps the original OTP usable', (
     tester,
   ) async {

@@ -1,6 +1,6 @@
 # GP-ID-005 · Verificación universitaria híbrida
 
-Validaciones locales del 20 y 21 de diciembre de 2026 en Lima. Rama `feature/GP-ID-005-university-verification`, desde `24db5c4403b9744c95a8dbbf52e690e85a00e784`. [Cierre de GP-ID-004 y CI del PR #15](../../PROJECT_STATUS.md#integración-del-pr-15) · [Decisiones](../../DECISIONS.md#decisiones-aprobadas-para-gp-id-005) · [ADR-0014](../../adr/ADR-0014-verificacion-universitaria-otp.md).
+Validaciones locales del 20 al 22 de diciembre de 2026 en Lima. Rama `feature/GP-ID-005-university-verification`, desde `24db5c4403b9744c95a8dbbf52e690e85a00e784`. [Cierre de GP-ID-004 y CI del PR #15](../../PROJECT_STATUS.md#integración-del-pr-15) · [Decisiones](../../DECISIONS.md#decisiones-aprobadas-para-gp-id-005) · [ADR-0014](../../adr/ADR-0014-verificacion-universitaria-otp.md).
 
 ## Preparación de la prueba física y corrección del reenvío
 
@@ -22,11 +22,32 @@ El primer intento se detuvo por `unauthorized`. Tras autorizar el enlace USB se 
 
 - El APK previo y el de QA eran debug, `pe.goplan.app` 1.0.0, compilación 1. Tenían distinto contenido. Se verificaron las firmas de ambos APK con `apksigner` y se confirmó el mismo certificado. Se conservó fuera de Git una copia local verificada del APK previo, sin extraer datos de la aplicación.
 - Se instaló por actualización la variante `pending` de [9eedd9f](https://github.com/CaputP/GoPlan/commit/9eedd9f081d070fa0bae52ea6d6c3e1726447e8a) sin desinstalación ni borrado. Se confirmó que el APK instalado coincide con el candidato y que el UID de la aplicación se mantuvo. No se inspeccionaron datos personales ni se comprobó la sesión de la instalación previa.
-- **Pendiente de validación funcional en el teléfono.** Las capturas inferiores corresponden al emulador. [Recorrido de validación física](ANDROID_QA.md#recorrido).
+- [Recorrido de validación física](ANDROID_QA.md#recorrido). Las capturas de emulador se identifican por separado.
+
+### Recorrido físico con datos sintéticos
+
+El operador realizó las pruebas iniciales de navegación y escritura. A petición suya, se continuó por ADB sobre el mismo teléfono y APK, comprobando que GoPlan estuviera en primer plano antes de interactuar con el formulario. Las tres capturas muestran solo el área de la aplicación sin las barras del sistema. El 18 de diciembre visible en la revisión manual corresponde a la fecha simulada del escenario. El recorrido se ejecutó el 21 y 22 de diciembre en Lima.
+
+| Acción | Resultado comprobado en Android 13 |
+| --- | --- |
+| Retirar la tarjeta de GoPlan de Recientes y volver a abrir desde el icono | El operador observó que el contador volvía al inicio. Android registró la terminación del proceso por `USER REQUESTED / REMOVE TASK`. El punto de entrada `pending` crea una solicitud sintética nueva en cada arranque. Este caso no comprueba persistencia de PostgreSQL. |
+| Pulsar Inicio, abrir la calculadora y regresar sin retirar la tarjeta | El operador confirmó que el tiempo de vigencia disminuyó y la solicitud siguió pendiente. ADB confirmó el mismo proceso antes y después del recorrido. |
+| Abrir la cancelación y pulsar «Volver» | El operador confirmó que se conservó la solicitud pendiente con su campo de código. |
+| Editar el correo institucional | Al principio el operador indicó que el teclado aparecía sin mostrar lo escrito. Después confirmó que veía los cambios. ADB comprobó el valor sintético esperado antes de cada envío. No se aisló una causa del síntoma inicial. |
+| Intentar reenviar a la dirección corregida sin cancelar | En el teléfono, ADB comprobó «Ya hay una solicitud en curso.» y «Correo pendiente». La vigencia pasó de 4:41 a 4:32 sin reiniciarse. |
+| Preparar el reenvío a un buzón conocido | La solicitud en pantalla también rechazó el correo inicial del guion. Se canceló explícitamente, se verificó el formulario vacío y se emitió una solicitud para la dirección original del escenario. El campo del código estaba vacío, con vigencia de 9:58 y espera de 58 s. |
+| Reenviar al mismo correo y cancelar antes de 60 s | Al terminar la espera, el reenvío pasó de 8:56 a 9:58 de vigencia. Se comprobó la entrada parcial de dígitos ficticios sin confirmar el código. Tras «Confirmar cancelación» desapareció el campo de código, se vació el correo y se habilitó la alternativa manual. La emisión permaneció deshabilitada con 43 s de espera. [Captura posterior con 22 s restantes](android13-cancelacion.png). |
+| Solicitar un código para el correo corregido | Se esperó a que terminara el bloqueo. Se verificó la dirección sintética en el campo y se pulsó «Solicitar código». El campo de código apareció vacío con una vigencia de 9:57 y 57 s para reenviar. |
+| Vencimiento en segundo plano antes de elegir la revisión manual | Con la nueva solicitud se pulsó Inicio. En 20 controles de ADB hasta los 606 s se mantuvo el mismo proceso con GoPlan en segundo plano. Al volver, [el código había vencido](android13-vencimiento.png). No se ofrecían el campo ni el botón para confirmarlo. Se podía reenviar o cancelar. |
+| Cancelar la solicitud vencida y solicitar revisión manual | Se confirmó la cancelación y se comprobó que el formulario estaba vacío. En una segunda acción se solicitó revisión sin documentos. La [captura final](android13-manual.png) muestra «En revisión», mayoría de edad «Sin iniciar» y acceso social bloqueado. No quedaron campos de OTP ni opción de cancelación de correo. Se salió con Inicio y se mantuvo instalada la variante sintética. |
+
+Se ejecutó el paso 7 del [guion](ANDROID_QA.md#recorrido) entre el 5 y el 6. Una primera comparación de la marca de arranque de `ps` detuvo el retorno automático. Se contrastaron de nuevo la marca, el mismo PID y la duración del proceso con `pidof` y `ps -o ELAPSED`. Antes de volver, el proceso llevaba 1 598 s activo y la prueba llevaba 655 s en segundo plano. No se cambió el reloj, no se reinició la aplicación ni se introdujeron códigos para confirmar la solicitud.
+
+El 22/12 se añadió una [regresión de teclado](../../../test/verification_test.dart) a 360 × 800 dp. Simula la apertura del teclado y la escritura en varias etapas mientras vence un `Retry-After` de emisión. Comprueba el foco, el contenido, la conexión con el teclado y que no se reenvía automáticamente. La primera versión del test intentó avanzar un `Stopwatch` con el reloj virtual de Flutter y falló en la aserción de fin de espera. La versión definitiva controla el temporizador de `Retry-After` y no cambia el reloj de la aplicación. Pasaron el caso aislado, `dart format --output=none --set-exit-if-changed lib test` (28 archivos), `flutter analyze --no-pub` y `flutter test --no-pub --reporter expanded` (80/80). El cambio solo afecta al test y la documentación. Se conservó el APK instalado.
 
 ## Cancelación y regreso a GoPlan
 
-Incremento posterior a `00fbd64` del 21 de diciembre de 2026. [GP-DEC-047–049](../../DECISIONS.md#decisiones-aprobadas-para-gp-id-005) aprueban la cancelación propia, la precondición de reenvío y el intervalo por cuenta. Se mantienen los límites anteriores, la revisión manual separada y las restricciones de producción. La [validación física con datos sintéticos](ANDROID_QA.md) queda pendiente.
+Incremento posterior a `00fbd64` del 21 de diciembre de 2026. [GP-DEC-047–049](../../DECISIONS.md#decisiones-aprobadas-para-gp-id-005) aprueban la cancelación propia, la precondición de reenvío y el intervalo por cuenta. Se mantienen los límites anteriores, la revisión manual separada y las restricciones de producción. [Resultados en el teléfono con datos sintéticos](#recorrido-físico-con-datos-sintéticos).
 
 ### Reproducción del incremento
 

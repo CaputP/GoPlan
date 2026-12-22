@@ -1,6 +1,6 @@
 # GP-ID-005 · Validación física de la cancelación
 
-**Instalación verificada. Recorrido pendiente.** El recorrido usa el [escenario sintético](../../../test/fixtures/verification_preview.dart) con una solicitud pendiente y un reloj que avanza mientras la aplicación está abierta. El perfil, la sesión y las respuestas viven en memoria. No inicia sesión en Google, no consulta un buzón ni conecta a NestJS. Las pruebas HTTP y PostgreSQL se ejecutan por separado según la [evidencia](README.md).
+**Recorrido sintético completado en Android 13 el 22/12/2026.** [Resultados y capturas del teléfono](README.md#recorrido-físico-con-datos-sintéticos). El recorrido usa el [escenario sintético](../../../test/fixtures/verification_preview.dart) con una solicitud pendiente y un reloj que avanza mientras se mantiene el proceso. El perfil, la sesión y las respuestas viven en memoria. No inicia sesión en Google, no consulta un buzón ni conecta a NestJS. Las pruebas HTTP y PostgreSQL se ejecutan por separado según la [evidencia](README.md).
 
 ## Preparación de un dispositivo limpio
 
@@ -35,13 +35,15 @@ adb -s $device shell am start -W -n pe.goplan.app/.DebugMainActivity
 
 ## Recorrido
 
-1. Desde **Mi perfil → Verificaciones**, comprobar la solicitud OTP y el tiempo restante. Durante el primer minuto pulsar Inicio, abrir la calculadora unos segundos y regresar desde Recientes. El plazo debe descontar el tiempo transcurrido. No abrir correo real.
+1. Desde **Mi perfil → Verificaciones**, anotar el tiempo de vigencia del código y, durante el primer minuto, la espera para reenviar. Pulsar Inicio, abrir la calculadora unos segundos y regresar tocando la tarjeta de GoPlan en Recientes. Los contadores deben descontar el tiempo transcurrido. Si ya se puede reenviar, comprobar la vigencia del código. No abrir correo real. Deslizar la tarjeta para retirarla puede terminar el proceso. Al iniciar de nuevo el escenario `pending`, el adaptador en memoria crea una solicitud ficticia nueva.
 2. Pulsar **Cancelar solicitud de correo** y elegir **Volver**. La solicitud y su código deben seguir disponibles.
-3. Al terminar los 60 s, escribir `corregido@students.universidad-a.example` e intentar **Solicitar un nuevo código** sin cancelar. Comprobar que aparece «Ya hay una solicitud en curso.» y que el plazo del desafío original no vuelve a diez minutos. El aviso puede quedar más arriba en la pantalla.
+3. Al terminar los 60 s, desplazarse hasta **Correo institucional**, debajo de **Confirmar código**. Sustituir el contenido por `corregido@students.universidad-a.example` e intentar **Solicitar un nuevo código** sin cancelar. Ocultar el teclado y volver a la parte superior. Comprobar que aparece «Ya hay una solicitud en curso.» y que el plazo del desafío original no vuelve a diez minutos.
 4. Reenviar a la dirección original `alex@students.universidad-a.example`. Dentro del nuevo minuto, escribir solo unos dígitos ficticios sin confirmar el código y pulsar **Cancelar solicitud de correo → Confirmar cancelación**. El campo del código desaparece, el correo queda vacío y se ofrece revisión manual. El botón de emisión espera los segundos restantes.
 5. Tras la espera, solicitar un código para `corregido@students.universidad-a.example`. Comprobar que se abre una solicitud nueva y que el formulario no conserva el código anterior.
 6. Cancelar esa segunda solicitud y elegir **Solicitar revisión manual → Confirmar solicitud**. Comprobar que queda pendiente, sin botón de cancelación de correo ni solicitud de adjuntos. Edad y funciones sociales siguen restringidas.
-7. Para comprobar vencimiento, reiniciar solo la variante sintética con una solicitud nueva. Dejarla en segundo plano más de diez minutos sin terminar su proceso y comprobar que el código vencido ya no se puede confirmar y la solicitud se puede cancelar. Si Android mata el proceso, el escenario vuelve a iniciarse. Registrar ese intento como inconcluso.
+7. Para comprobar el vencimiento sin reiniciar, ejecutar este paso entre el 5 y el 6, usando la solicitud recién creada para el correo corregido. Si ya se eligió la revisión manual, iniciar otro recorrido de la variante sintética `pending`. Dejar GoPlan en segundo plano más de diez minutos sin terminar su proceso. Al volver, comprobar que el código vencido ya no se puede confirmar y la solicitud se puede cancelar. Si Android mata el proceso, el escenario vuelve a iniciarse. Registrar ese intento como inconcluso.
+
+Si se retoma una prueba en curso y el paso 4 también rechaza el correo original, no asumir que la solicitud activa sigue siendo la inicial. Cancelarla mediante el diálogo, comprobar que el campo está vacío, esperar el plazo restante y crear una solicitud para `alex@students.universidad-a.example`. Esperar los 60 s y repetir el reenvío a esa misma dirección.
 
 Registrar solo versión de Android, ancho lógico, resultado por paso y, si se necesitan, capturas de GoPlan sin notificaciones, correo real ni códigos visibles. Las simulaciones de pérdida de respuesta, cambio de titular, concurrencia y persistencia están en las suites automatizadas. Este recorrido no acredita entrega de correo, persistencia real después de matar el proceso ni integración física con la API.
 
