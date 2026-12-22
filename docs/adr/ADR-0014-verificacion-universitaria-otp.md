@@ -1,7 +1,7 @@
 # ADR-0014 — Verificación universitaria, OTP y renovación
 
 - Estado: Reglas funcionales aprobadas por Dirección para GP-ID-005. Implementación sintética para revisión técnica. Los límites agregados adicionales y la configuración de operación real permanecen pendientes de ratificación.
-- Decisiones [GP-DEC-040–046](../DECISIONS.md#decisiones-aprobadas-para-gp-id-005), GP-DEC-036, [ADR-0010](ADR-0010-migraciones-formales.md), [ADR-0011](ADR-0011-sesiones-opacas.md) y [ADR-0012](ADR-0012-proteccion-replay-oauth.md).
+- Decisiones [GP-DEC-040–049](../DECISIONS.md#decisiones-aprobadas-para-gp-id-005), GP-DEC-036, [ADR-0010](ADR-0010-migraciones-formales.md), [ADR-0011](ADR-0011-sesiones-opacas.md) y [ADR-0012](ADR-0012-proteccion-replay-oauth.md).
 
 ## Contexto y alternativas
 
@@ -24,9 +24,18 @@ Mientras el envío está en curso, el servidor rechaza la confirmación con 409 
 
 Las cuotas usan una ventana móvil de una hora. Una transacción por vez puede retirar hasta 100 entradas vencidas con un bloqueo consultivo sin espera. Esta limpieza no requiere conceder UPDATE a la aplicación sobre el historial de cuotas. Todas las instancias de un entorno deben compartir la clave HMAC durante la prueba. Cambiarla afecta los identificadores de cuotas y los códigos pendientes.
 
-Un correo distinto o una nueva vía no sustituyen una solicitud pendiente. El cambio de universidad cancela la solicitud asociada y revoca la aprobación anterior. Corregir un correo ya solicitado sin cambiar de universidad requiere acordar un procedimiento explícito de cancelación. El tratamiento de aprobaciones históricas ante cambios administrativos del catálogo también queda pendiente de decisión.
+### Cancelación y reenvío aprobados
 
-`GET /v1/me/verifications` y el resumen propio, además de los campos D05, incluyen `renewalAvailableAt` y `activeChallenge` (nullable). El desafío activo expone `challengeId`, `expiresAt`, `resendAvailableAt` y `deliveryStatus` (`dispatching`, `accepted`, `uncertain`); la respuesta 202 incluye `serverTime`. Las fechas y temporizadores se calculan con hora de servidor. El cliente consulta el estado tras respuesta ambigua; la reemisión es explícita y respeta la cuota. La expiración local se presenta como estado visual y la comprobación definitiva permanece en la API.
+Dirección aprobó la [propuesta de cancelación](../design/m1/OTP_CANCELLATION_PROPOSAL.md) mediante GP-DEC-047–049. Expirar o invalidar solo el desafío dejaba ocupada la solicitud pendiente. Reemplazarla al escribir otra dirección podía descartar una solicitud legítima. Se exige confirmación explícita del titular y una operación separada para volver a solicitar.
+
+- El servidor comprueba la sesión y la universidad y serializa los cambios bajo el bloqueo de la cuenta. La transición a `cancelled`, la invalidación de códigos y el evento de usuario se confirman o revierten juntos. Repetir la cancelación propia es idempotente. Se conserva el historial, incluida cualquier aprobación vigente y sus avisos. El cambio de universidad sigue su propia regla de invalidación.
+- En D05 §7.2, `expectedVerificationId` es obligatorio. Enviar `null` exige ausencia de solicitud pendiente. Para reenviar, el ID debe identificar la solicitud de correo vigente. Un reenvío tardío no crea otra solicitud tras la cancelación. Los clientes de desarrollo anteriores deben actualizarse junto con la API.
+- Los 60 segundos se computan en PostgreSQL desde la última emisión de la cuenta, incluso si cambia la dirección, falla la entrega o se cancela. La respuesta de estado propio expone `issueAvailableAt` cuando aún hay espera. La cancelación y el reenvío preservan todas las cuotas móviles. El acuse de un adaptador en curso no reactiva un código invalidado.
+- Flutter consulta el resumen al resolver una escritura incierta y al regresar tras revalidar la sesión. Las esperas de `Retry-After` por operación se mantienen en memoria durante la comprobación de la misma cuenta y se descartan al cerrar sesión o cambiar de titular. El servidor manda sobre plazos, solicitudes y vigencia. Nunca se reintenta automáticamente el POST.
+
+Se reutilizan las columnas, los estados y los permisos de `university_v1`. El tratamiento de aprobaciones históricas ante cambios administrativos del catálogo queda pendiente de decisión.
+
+`GET /v1/me/verifications` y el resumen propio, además de los campos D05, incluyen `issueAvailableAt`, `renewalAvailableAt` y `activeChallenge` (nullable). El desafío activo expone `challengeId`, `expiresAt`, `resendAvailableAt` y `deliveryStatus` (`dispatching`, `accepted`, `uncertain`); la respuesta 202 incluye `serverTime`. Las fechas y temporizadores se calculan con hora de servidor. El cliente consulta el estado tras respuesta ambigua; la reemisión es explícita y respeta la cuota. La expiración local se presenta como estado visual y la comprobación definitiva permanece en la API.
 
 ## Consecuencias y pendientes
 

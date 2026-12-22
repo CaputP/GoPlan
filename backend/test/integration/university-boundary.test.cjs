@@ -11,9 +11,14 @@ test('university HTTP transport rejects malformed requests without leaking body 
   const challenge = '/v1/verifications/university/challenges';
   const confirmation = `${challenge}/${randomUUID()}/confirm`;
   const manual = '/v1/verifications/university/manual';
+  const cancel = `/v1/verifications/university/requests/${randomUUID()}/cancel`;
   const own = '/v1/me/verifications';
   const auth = 'Bearer ' + randomBytes(32).toString('base64url');
   const syntheticPrivateEmail = 'transport-private@example.invalid';
+  const firstIssue = {
+    institutionalEmail: syntheticPrivateEmail,
+    expectedVerificationId: null,
+  };
   const submit = (
     path,
     body,
@@ -41,22 +46,20 @@ test('university HTTP transport rejects malformed requests without leaking body 
     assert.ok(!JSON.stringify(body).includes(syntheticPrivateEmail));
   };
 
-  await expectError(
-    await submit(challenge, '{}', 'application/json', null),
-    401,
-    'AUTH_REQUIRED',
-  );
+  for (const path of [challenge, cancel]) {
+    await expectError(
+      await submit(path, '{}', 'application/json', null),
+      401,
+      'AUTH_REQUIRED',
+    );
+  }
   await expectError(
     await fetch(base + own, { signal: AbortSignal.timeout(5000) }),
     401,
     'AUTH_REQUIRED',
   );
   await expectError(
-    await submit(
-      challenge,
-      JSON.stringify({ institutionalEmail: syntheticPrivateEmail }),
-      'text/plain',
-    ),
+    await submit(challenge, JSON.stringify(firstIssue), 'text/plain'),
     415,
     'UNSUPPORTED_MEDIA_TYPE',
   );
@@ -68,28 +71,34 @@ test('university HTTP transport rejects malformed requests without leaking body 
   for (const body of [
     '[]',
     '{}',
-    JSON.stringify({ institutionalEmail: { address: syntheticPrivateEmail } }),
+    JSON.stringify({ institutionalEmail: syntheticPrivateEmail }),
     JSON.stringify({
-      institutionalEmail: syntheticPrivateEmail,
+      ...firstIssue,
+      institutionalEmail: { address: syntheticPrivateEmail },
+    }),
+    JSON.stringify({
+      ...firstIssue,
       status: 'approved',
     }),
-    `{"institutionalEmail":"${syntheticPrivateEmail}","institutionalEmail":"${syntheticPrivateEmail}"}`,
+    ...['', 'null', 'not-a-uuid', false, 0, {}, []].map(
+      (expectedVerificationId) =>
+        JSON.stringify({ ...firstIssue, expectedVerificationId }),
+    ),
+    `{"institutionalEmail":"${syntheticPrivateEmail}","institutionalEmail":"${syntheticPrivateEmail}","expectedVerificationId":null}`,
+    `{"institutionalEmail":"${syntheticPrivateEmail}","expectedVerificationId":"${randomUUID()}","expectedVerificationId":null}`,
   ]) {
     await expectError(await submit(challenge, body), 400, 'VALIDATION_ERROR');
   }
   await expectError(
     await submit(
       challenge,
-      JSON.stringify({ institutionalEmail: 'x'.repeat(32768) }),
+      JSON.stringify({ ...firstIssue, institutionalEmail: 'x'.repeat(32768) }),
     ),
     413,
     'PAYLOAD_TOO_LARGE',
   );
   await expectError(
-    await submit(
-      challenge + '?role=reviewer',
-      JSON.stringify({ institutionalEmail: syntheticPrivateEmail }),
-    ),
+    await submit(challenge + '?role=reviewer', JSON.stringify(firstIssue)),
     400,
     'VALIDATION_ERROR',
   );
@@ -111,17 +120,39 @@ test('university HTTP transport rejects malformed requests without leaking body 
     404,
     'NOT_FOUND',
   );
+  await expectError(
+    await submit(
+      '/v1/verifications/university/requests/not-a-uuid/cancel',
+      '{}',
+    ),
+    404,
+    'NOT_FOUND',
+  );
+  await expectError(
+    await submit(cancel + '?userId=synthetic', '{}'),
+    400,
+    'VALIDATION_ERROR',
+  );
+  await expectError(
+    await submit(cancel, '{}', 'text/plain'),
+    415,
+    'UNSUPPORTED_MEDIA_TYPE',
+  );
   for (const body of [
     { dni: 'synthetic' },
     { evidence: 'example.invalid' },
     { age: 18 },
+    { userId: randomUUID() },
+    { reasonCode: 'USER_CANCELLED' },
     [],
   ]) {
-    await expectError(
-      await submit(manual, JSON.stringify(body)),
-      400,
-      'VALIDATION_ERROR',
-    );
+    for (const path of [manual, cancel]) {
+      await expectError(
+        await submit(path, JSON.stringify(body)),
+        400,
+        'VALIDATION_ERROR',
+      );
+    }
   }
   await expectError(
     await fetch(base + own + '?userId=synthetic', {

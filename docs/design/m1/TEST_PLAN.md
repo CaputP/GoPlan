@@ -110,7 +110,16 @@ Aplicar D05 §7.2–7.4 con catálogo y correos sintéticos. La política ratifi
 | QA-M1-041 | Solicitar vía manual con cuerpo vacío; repetir; enviar documento/DNI/imagen/URL | 201 pendiente; duplicada 409 VERIFICATION_PENDING; datos no permitidos rechazados y no persistidos | HTTP/BD / C / RF-ID-007,021 |
 | QA-M1-042 | Rechazar con motivo permitido; crear nueva solicitud | Motivo visible al titular sin evidencia ni revisor; nueva solicitud sin sobrescribir historial | HTTP/BD / H / RF-ID-011–012 |
 
-GP-DEC-040–046 autorizan GP-ID-005 con los valores OTP y calendario ratificados. QA-M1-030/031 de Workspace quedan diferidas por GP-DEC-042. QA-M1-032 cubre el OTP de dominio mixto; QA-M1-042 requiere decisión administrativa GP-ID-006. QA-M1-056 cubre creación de renovación pendiente, aprobación automática y expiración efectiva en GP-ID-005; la variante de rechazo por revisor se difiere. QA-M1-058 cubre registro único y cancelación de avisos; selección, lease y envío efectivo corresponden a GP-ID-007. El fake capturable se emplea únicamente en pruebas y las respuestas de API excluyen OTP y correos privados. [ADR-0014](../../adr/ADR-0014-verificacion-universitaria-otp.md).
+GP-DEC-040–049 autorizan GP-ID-005 con los valores OTP y calendario ratificados. QA-M1-030/031 de Workspace quedan diferidas por GP-DEC-042. QA-M1-032 cubre el OTP de dominio mixto; QA-M1-042 requiere decisión administrativa GP-ID-006. QA-M1-056 cubre creación de renovación pendiente, aprobación automática y expiración efectiva en GP-ID-005; la variante de rechazo por revisor se difiere. QA-M1-058 cubre registro único y cancelación de avisos; selección, lease y envío efectivo corresponden a GP-ID-007. El fake capturable se emplea únicamente en pruebas y las respuestas de API excluyen OTP y correos privados. [ADR-0014](../../adr/ADR-0014-verificacion-universitaria-otp.md).
+
+**Variantes adicionales de GP-ID-005 para GP-DEC-047–049**
+
+| Casos existentes | Comprobación |
+| --- | --- |
+| 033–037 | `expectedVerificationId` explícito, reenvío desactualizado, titularidad y rechazo de ID desconocido. Cancelar una solicitud con código válido, vencido o agotado. Verificar los 60 s y las cuotas después de cancelar y cambiar el correo. |
+| 038–041 | Doble cancelación con un solo evento y reversión si falla el registro. Competencia con confirmación, reenvío y entrega tardía. Perder la respuesta antes o después de confirmar la transacción, reconciliar con GET y solicitar manualmente otra vía. |
+| 055–058 | La cancelación de una renovación conserva la aprobación vigente, su vencimiento y los dos avisos. |
+| 065–066, 070 | Salir para consultar el correo y regresar con sesión revalidada. Comprobar vigencia de servidor y esperas independientes, volver desde el perfil y cambiar de titular sin transferir esperas ni datos. Repetir en Android con el [procedimiento sintético](../../evidence/gp-id-005/README.md). |
 
 ## 8. Matriz de casos: edad y revisión administrativa
 
@@ -169,7 +178,7 @@ Los IDs de historias nuevas se conservan como candidatos de D03 hasta registrar 
 | GP-ID-002 | 012–017, 020, 024, 052, 062, 070 (subconjunto de persistencia/política base) | RF-ID-002,019, RNF-ID-002–003 |
 | GP-ID-003 | 009–021, 063, 065–067, 070; 071 para Google real | RF-ID-001–003,019; RNF-ID-001,003,007 |
 | GP-ID-004 | 022–029, 064, 070 | RF-ID-003–005,011 |
-| GP-ID-005 | 029–042, 055–058, 070; correo real parte de 072 | RF-ID-006–007,012,015–016; RNF-ID-005 |
+| GP-ID-005 | 029–042, 055–058, 065–066, 070; correo real parte de 072 | RF-ID-006–007,012,015–016; RNF-ID-005 |
 | GP-ID-006 | 043–051, 062, 070; revisión real parte de 072 | RF-ID-008–010,017–018,021 |
 | GP-ID-007 | 052–062, 065–067, 070; derechos reales parte de 072 | RF-ID-013–016,020–021 |
 | GP-ID-008 | Regresión completa aplicable 001–070, E2E 068–069 y puerta externa 071–072 | RNF-ID-006,008 y conjunto RF/RNF |

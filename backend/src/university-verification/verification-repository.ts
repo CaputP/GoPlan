@@ -63,6 +63,7 @@ export function unstartedVerification() {
 }
 
 export type RateOperation = 'issue' | 'confirm' | 'manual';
+export const issueIntervalSeconds = 60;
 const rateLimits = {
   issue: { account: 5, email: 5, origin: 30 },
   confirm: { account: 20, email: 20, origin: 100 },
@@ -106,7 +107,15 @@ export async function reserveRate(
       lock.toString(),
     ]);
   const at = await databaseTime(client);
-  let retry = 0;
+  // A cancellation, delivery failure or different email cannot reset either
+  // the time between issues or the rolling quotas. Report the longest wait.
+  const availableAt =
+    operation === 'issue'
+      ? issueAvailableAt(await latestEmission(client, userId), at)
+      : null;
+  let retry = availableAt
+    ? Math.ceil((availableAt.getTime() - at.getTime()) / 1000)
+    : 0;
   for (const { scope, value, column } of values) {
     const {
       rows: [row],
@@ -190,6 +199,7 @@ export async function readRequestSummary(
   at: Date,
 ) {
   const history = await readVerificationHistory(client, userId);
+  const nextIssue = issueAvailableAt(await latestEmission(client, userId), at);
   const approved = history.find((row) => row.status === 'approved');
   const pending = history.find((row) => row.status === 'pending');
   const rejection = history.find(
@@ -213,10 +223,10 @@ export async function readRequestSummary(
     const { rows } = await client.query<{
       id: string;
       expires_at: Date;
-      resend_at: Date;
+      created_at: Date;
       delivery_status: 'dispatching' | 'accepted' | 'uncertain';
     }>(
-      `SELECT id, expires_at, created_at + INTERVAL '60 seconds' AS resend_at, delivery_status
+      `SELECT id, expires_at, created_at, delivery_status
        FROM goplan_data.email_challenges WHERE verification_id=$1 AND consumed_at IS NULL
        AND invalidated_at IS NULL AND expires_at>$2 AND delivery_status<>'failed'`,
       [pending.id, at],
@@ -226,7 +236,7 @@ export async function readRequestSummary(
       activeChallenge = {
         challengeId: challenge.id,
         expiresAt: challenge.expires_at.toISOString(),
-        resendAvailableAt: challenge.resend_at.toISOString(),
+        resendAvailableAt: nextIssueTime(challenge.created_at).toISOString(),
         deliveryStatus: challenge.delivery_status,
       };
   }
@@ -261,6 +271,7 @@ export async function readRequestSummary(
         }
       : null,
     activeChallenge,
+    issueAvailableAt: nextIssue?.toISOString() ?? null,
     renewalAvailableAt: approved?.renewal_at?.toISOString() ?? null,
   };
 }
@@ -325,17 +336,29 @@ export async function createRequest(
   return row;
 }
 
-export async function latestEmission(
+async function latestEmission(
   client: PoolClient,
-  verificationId: string,
+  userId: string,
 ): Promise<Date | null> {
   const {
     rows: [row],
   } = await client.query<{ latest: Date | null }>(
-    'SELECT max(created_at) AS latest FROM goplan_data.email_challenges WHERE verification_id=$1',
-    [verificationId],
+    `SELECT max(c.created_at) AS latest FROM goplan_data.email_challenges c
+     JOIN goplan_data.verifications v ON v.id=c.verification_id
+     WHERE v.user_id=$1 AND v.type='university'`,
+    [userId],
   );
   return row.latest;
+}
+
+function nextIssueTime(emission: Date) {
+  return new Date(emission.getTime() + issueIntervalSeconds * 1000);
+}
+
+export function issueAvailableAt(latest: Date | null, at: Date): Date | null {
+  if (!latest) return null;
+  const next = nextIssueTime(latest);
+  return next > at ? next : null;
 }
 
 export async function invalidateActiveChallenges(
@@ -413,10 +436,12 @@ export async function finishDelivery(
     active: boolean;
   }>(
     `UPDATE goplan_data.email_challenges c SET delivery_status=$2,
-       invalidated_at=CASE WHEN $2='failed' AND c.consumed_at IS NULL AND c.invalidated_at IS NULL THEN clock_timestamp() ELSE c.invalidated_at END
+       invalidated_at=CASE WHEN $2='failed' THEN clock_timestamp() ELSE c.invalidated_at END
      FROM goplan_data.verifications v WHERE c.id=$1 AND v.id=c.verification_id AND v.user_id=$3
-       AND c.delivery_status='dispatching' RETURNING c.verification_id,v.status,
-       (v.status='pending' AND c.invalidated_at IS NULL AND c.consumed_at IS NULL AND c.expires_at>clock_timestamp()) AS active`,
+       AND v.type='university' AND v.status='pending' AND v.method='institutional_email'
+       AND c.delivery_status='dispatching' AND c.invalidated_at IS NULL AND c.consumed_at IS NULL
+     RETURNING c.verification_id,v.status,
+       (c.invalidated_at IS NULL AND c.expires_at>clock_timestamp()) AS active`,
     [id, result, userId],
   );
   if (row && result !== 'accepted')
@@ -552,6 +577,54 @@ export async function approveRequest(
     at,
   );
   return row;
+}
+
+// The caller holds the session's account lock, shared with confirmation,
+// reissue, final delivery and profile changes. Never cancel a prior approval.
+export async function cancelOwnRequest(
+  client: PoolClient,
+  userId: string,
+  universityId: string,
+  id: string,
+  at: Date,
+) {
+  const {
+    rows: [row],
+  } = await client.query<
+    Pick<VerificationRow, 'method' | 'status' | 'university_id' | 'reason_code'>
+  >(
+    `SELECT method, status, university_id, reason_code FROM goplan_data.verifications
+     WHERE id=$1 AND user_id=$2 AND type='university' FOR NO KEY UPDATE`,
+    [id, userId],
+  );
+  if (!row) return 'not_found';
+  if (
+    row.university_id !== universityId ||
+    row.method !== 'institutional_email'
+  )
+    return 'invalid_transition';
+  if (row.status === 'cancelled' && row.reason_code === 'USER_CANCELLED')
+    return 'already_cancelled';
+  if (row.status !== 'pending') return 'invalid_transition';
+
+  const updated = await client.query(
+    `UPDATE goplan_data.verifications SET status='cancelled', reason_code='USER_CANCELLED', ended_at=$3
+     WHERE id=$1 AND user_id=$2 AND status='pending'`,
+    [id, userId, at],
+  );
+  if (updated.rowCount !== 1) throw new Error('Cancellation did not persist');
+  await invalidateActiveChallenges(client, id, at);
+  await addVerificationEvent(
+    client,
+    id,
+    userId,
+    'cancelled',
+    'pending',
+    'cancelled',
+    at,
+    'USER_CANCELLED',
+  );
+  return 'cancelled';
 }
 
 export async function invalidateUniversity(

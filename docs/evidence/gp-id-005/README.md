@@ -2,6 +2,51 @@
 
 Validaciones locales del 20 y 21 de diciembre de 2026 en Lima. Rama `feature/GP-ID-005-university-verification`, desde `24db5c4403b9744c95a8dbbf52e690e85a00e784`. [Cierre de GP-ID-004 y CI del PR #15](../../PROJECT_STATUS.md#integración-del-pr-15) · [Decisiones](../../DECISIONS.md#decisiones-aprobadas-para-gp-id-005) · [ADR-0014](../../adr/ADR-0014-verificacion-universitaria-otp.md).
 
+## Cancelación y regreso a GoPlan
+
+Incremento posterior a `00fbd64` del 21 de diciembre de 2026. [GP-DEC-047–049](../../DECISIONS.md#decisiones-aprobadas-para-gp-id-005) aprueban la cancelación propia, la precondición de reenvío y el intervalo por cuenta. Se mantienen los límites anteriores, la revisión manual separada y las restricciones de producción. La [validación física con datos sintéticos](ANDROID_QA.md) queda pendiente.
+
+### Reproducción del incremento
+
+Desde la raíz, con las dependencias de los lockfiles ya instaladas y Docker activo, ejecutar la secuencia de [reproducción](#reproducción) y, para aislar las pruebas móviles de verificación, `flutter test --no-pub test/verification_test.dart --reporter expanded`. La suite de PostgreSQL utiliza una base aislada. Los tiempos de servidor y las respuestas de entrega se controlan en las pruebas. No se utilizan buzones, credenciales ni códigos reales.
+
+### Android y temporizadores
+
+En una instancia de solo lectura de Small_Phone, API 28, se instaló únicamente en el emulador la variante de pruebas compilada con el siguiente comando.
+
+```powershell
+flutter build apk --debug --no-pub --target-platform=android-x64 --target=test/fixtures/verification_preview.dart --dart-define=GP_VERIFICATION_PREVIEW=pending
+```
+
+A 390 × 844 dp, desde **Mi perfil → Verificaciones**, se abrió la [solicitud pendiente](cancel-pending-390x844.png), se pulsó **Cancelar solicitud de correo** y se comprobó el [diálogo de confirmación](cancel-dialog-390x844.png). **Volver** conservó la solicitud. Tras confirmar se vieron el correo vacío, el código retirado y [ambas alternativas](cancel-options-390x844.png).
+
+Se reinició el escenario y se salió al inicio de Android con `adb shell input keyevent 3`. La actividad se trajo al frente con `adb shell am start -W -n pe.goplan.app/.DebugMainActivity` en el mismo proceso. Entre las capturas transcurrieron también los tiempos de navegación y automatización.
+
+| Momento | Vigencia visible del código | Espera para enviar |
+| --- | --- | --- |
+| [Antes de salir](resume-before-390x844.png) | 9 min 41 s | 41 s |
+| [Al volver](resume-after-390x844.png) | 9 min 24 s | 24 s |
+| [Tras cancelar](resume-after-cancel-390x844.png) | Sin campo de código | 17 s. La revisión manual ya está disponible. |
+
+La variante de captura usa un reloj en marcha y API sintética en memoria. No demuestra una conexión del emulador a PostgreSQL ni una consulta a un buzón. El arranque en frío agotó la espera de ADB y Android mostró un aviso de System UI. Se eligió esperar y se verificó GoPlan en primer plano antes de capturar. Se restablecieron los valores del emulador (720 × 1280 px, 320 dpi) y se cerraron la instancia de solo lectura y el servidor ADB dedicado. Los PNG mantienen la resolución física original.
+
+### Resultados del incremento
+
+| Control local | Resultado observado |
+| --- | --- |
+| Backend · Node.js 24.18.0 y npm 11.16.0 | ESLint, TypeScript y Prettier correctos. `npm --prefix backend run test` compiló y pasó 132/132 pruebas unitarias y HTTP sin omisiones. |
+| PostgreSQL con Docker 29.6.2 y Compose 5.3.1 | 89/89 pruebas de migraciones e integración en 110,58 s. Incluye los dos órdenes de bloqueo de QA-M1-020 y las regresiones de sesión, OAuth sintético y perfil. Se conservó el volumen de QA `goplan-migration-qa-faeb2c7eeb92_postgres_data`. |
+| PostGIS por separado | 1/1 con disponibilidad y consulta espacial real como `goplan_app`. Se retiró solo el entorno temporal creado para este control, `goplan-gp005-postgis-133dc05f36`. |
+| Android de pruebas | Compilación x64 del escenario `pending` en 367,2 s de Gradle. Se revisaron seis capturas sintéticas. |
+| Flutter | Formato de 28 archivos sin diferencias y `flutter analyze --no-pub` sin incidencias. La ejecución final pasó 77/77 pruebas, incluidas 23 de verificación. Se añadió el caso de Dio que procesa la cancelación 204 y recupera el plazo por GET después de la ejecución específica de 22 casos. |
+| APK debug normal | `flutter build apk --debug --no-pub` desde `lib/main.dart` terminó correctamente en 103,3 s de Gradle. Tamaño de 240 375 467 bytes. Persisten avisos de acceso nativo de Java y de compatibilidad del lector XML con el SDK Android. |
+
+Las [pruebas de PostgreSQL](../../../backend/test/database/university-verification-cases.mjs) verificaron que dos cancelaciones concurrentes producen un único evento del titular. Un fallo de escritura de auditoría revirtió tanto la cancelación como la invalidación del código. Se probaron los dos órdenes de cancelación y confirmación, el reenvío en espera y la entrega que terminó después de cancelar. Se descartó una respuesta HTTP y se consultó el estado real antes de solicitar otro correo. Se verificó el plazo por cuenta y la conservación de cuotas, vencimiento y avisos de renovación. No se interrumpió físicamente la red.
+
+Las [pruebas móviles](../../../test/verification_test.dart) simulan la pérdida de respuesta antes y después de confirmar la cancelación. Si también falla el GET, la app impide escribir hasta reconciliar. Un diálogo antiguo no cancela una solicitud posterior. La prueba de segundo plano recorre los estados `inactive → hidden → paused → hidden → inactive → resumed`. La primera ejecución de cuatro casos omitía estados intermedios y Flutter rechazó la transición. Al corregir la secuencia pasaron los cuatro. También se corrigió una advertencia de llaves en el adaptador de prueba.
+
+Queda pendiente la revisión de Dirección y el CI del futuro PR. Los límites agregados adicionales de producción, los dominios reales, la retención, los canales y la entrega de correo siguen pendientes. No se activaron FCM, verificación de edad, acceso social ni acciones de GP-ID-006.
+
 ## Revisión de Flutter del 21 de diciembre
 
 Con la pantalla de `fe85896`, las ocho pruebas existentes pasaron y las cuatro primeras regresiones nuevas fallaron. La pantalla aplicaba una espera común a todas las operaciones. También cerraba el formulario cuando la consulta posterior a un error devolvía la misma aprobación vigente. Se corrigieron ambos comportamientos y se añadió una quinta prueba de navegación.
@@ -28,7 +73,7 @@ Los casos nuevos usan perfiles y dominios sintéticos, respuestas 429 con cabece
 | Salida al perfil y regreso | Sigue vigente la espera de emisión de 60 s y el campo de correo vuelve vacío. |
 | Renovación con 403 `DOMAIN_NOT_ELIGIBLE` | El GET posterior conserva la aprobación, el formulario, el correo y su error. Tras actualizar el estado se puede corregir el dominio y solicitar un código para renovar. |
 
-Los tiempos se mantienen en memoria por operación para la cuenta activa. La emisión y el reenvío comparten cuota y se respeta el mayor plazo entre el reenvío y la respuesta 429. PostgreSQL sigue aplicando los límites persistentes. La [cancelación explícita](../../design/m1/OTP_CANCELLATION_PROPOSAL.md) queda propuesta para Dirección, sin cambios de contrato, código ni pruebas de cancelación.
+Los tiempos se mantienen en memoria por operación para la cuenta activa. La emisión y el reenvío comparten cuota y se respeta el mayor plazo entre el reenvío y la respuesta 429. PostgreSQL sigue aplicando los límites persistentes. En ese primer commit la cancelación aún era una propuesta. Su aprobación y ejecución se detallan en [el incremento posterior](#cancelación-y-regreso-a-goplan).
 
 ## Reproducción
 

@@ -1,10 +1,10 @@
 # GP-ID-005 — Cancelación de una solicitud de correo institucional
 
-**Pendiente de aprobación de Dirección.** Propuesta sin implementar. Siguen vigentes [GP-DEC-040 a GP-DEC-046](../../DECISIONS.md#decisiones-aprobadas-para-gp-id-005), [ADR-0014](../../adr/ADR-0014-verificacion-universitaria-otp.md), [D04](DATA_MODEL.md) y [D05](API_CONTRACTS.md).
+**Aprobada por Dirección mediante [GP-DEC-047 a GP-DEC-049](../../DECISIONS.md#decisiones-aprobadas-para-gp-id-005).** GP-ID-005 permanece en Review. Se conservan GP-DEC-040 a GP-DEC-046. El protocolo se concreta en [ADR-0014](../../adr/ADR-0014-verificacion-universitaria-otp.md), [D04](DATA_MODEL.md) y [D05](API_CONTRACTS.md). Esta página conserva la propuesta que se sometió a revisión.
 
 ## Problema y experiencia propuesta
 
-Hoy, una solicitud pendiente impide cambiar el correo o pasar a revisión manual, incluso si el código venció, se agotaron los intentos o falló el envío. Invalidar solo el código dejaría ese bloqueo.
+Antes del cambio, una solicitud pendiente impedía cambiar el correo o pasar a revisión manual, incluso si el código vencía, se agotaban los intentos o fallaba el envío. Invalidar solo el código dejaba ese bloqueo.
 
 Flutter ofrecería **Cancelar solicitud de correo** cuando `university.pendingRequest.method` sea `institutional_email`, incluso sin desafío activo. Pediría confirmación explícita e indicaría que todos los códigos de esa solicitud quedarán inutilizables. Volver atrás o salir de la aplicación conservaría la solicitud.
 
@@ -28,8 +28,10 @@ La [migración vigente](../../../backend/migrations/1797033604000_university_v1_
 - Si el reenvío gana primero, cancelar también su código. Para impedir que un reenvío tardío cree otra solicitud, proponer en D05 un campo obligatorio `expectedVerificationId` en la emisión, nulo al iniciar y con el ID pendiente al reenviar. Rechazar discrepancias antes de emitir. Requiere coordinar la actualización de clientes y servidor.
 - Mantener las cuotas acumuladas por cuenta, correo y origen y el `Retry-After` de cada operación. Proponer medir los 60 segundos desde la última emisión por cuenta, incluso al cambiar de solicitud o correo. El cálculo actual por solicitud permitiría saltarse la espera.
 
-Dirección debe aprobar la cancelación explícita, el cambio de contrato para los reenvíos y el alcance de la espera de 60 segundos antes de implementar este flujo. La revisión manual seguiría requiriendo una solicitud separada, sin adjuntos ni concesión de permisos.
+Dirección aprobó las tres medidas. La revisión manual requiere una solicitud separada, sin adjuntos ni concesión de permisos. La respuesta de estado propio incluye `university.issueAvailableAt` para que la espera por cuenta siga visible al cancelar o volver de segundo plano.
 
-## Pruebas propuestas, pendientes de ejecución
+## Verificación y seguimiento
+
+Los resultados y las limitaciones de cada ejecución se registran en la [evidencia de GP-ID-005](../../evidence/gp-id-005/README.md).
 
 Verificar con datos sintéticos la corrección de correo y el paso a manual, código vencido o agotado, titularidad, doble cancelación, respuesta perdida, reversión por fallo, carreras con confirmación, reenvío y entrega, cuotas entre solicitudes y conservación de la vigencia y los avisos al cancelar una renovación.

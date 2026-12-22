@@ -1,7 +1,7 @@
 # GoPlan — Documento 05: Contratos API REST de identidad
 
 **Código:** GP-API-CONTRACT-001 | **Versión:** 0.1 | **Fecha:** 2026-12-06\
-**Estado:** GP-DEC-027 ratifica los tres endpoints iniciales y GP-DEC-029 añade el desafío de GP-ID-003. GP-DEC-035–039 aprueban el alcance de perfil de GP-ID-004. Dirección acepta el contrato de fotografías de ADR-0013 para el MVP. GP-DEC-040–046 ratifican la verificación universitaria híbrida de GP-ID-005. Las rutas de historias posteriores conservan su estado de propuesta.\
+**Estado:** GP-DEC-027 ratifica los tres endpoints iniciales y GP-DEC-029 añade el desafío de GP-ID-003. GP-DEC-035–039 aprueban el alcance de perfil de GP-ID-004. Dirección acepta el contrato de fotografías de ADR-0013 para el MVP. GP-DEC-040–049 ratifican la verificación universitaria híbrida de GP-ID-005. Las rutas de historias posteriores conservan su estado de propuesta.\
 **Ámbito:** M1 — Identidad y verificación.\
 **Historias:** GP-REQ-001, GP-TECH-001, GP-ID-001 y desglose candidato GP-ID-002–008.\
 **Fuentes:** [GP-SRS-001 v0.1](../../requirements/SRS.md) (PR #10, `e7031ad7c3b8255906d428a87792e287f081536e`), [GP-SDD-001 v0.1](SDD.md), [GP-DAT-001 v0.1](DATA_MODEL.md), GP-DEC-010–015 y ADR-0008. Esta consolidación registra [ADR-0010](../../adr/ADR-0010-migraciones-formales.md) y [ADR-0011](../../adr/ADR-0011-sesiones-opacas.md) con el alcance ratificado en Dirección.
@@ -194,7 +194,7 @@ Una imagen inválida devuelve 400 `VALIDATION_ERROR` con `photoRef` e `INVALID_P
 
 ## 7. Verificación universitaria
 
-Precondición transversal: bearer normal, cuenta enabled, perfil completo, universidad seleccionada habilitada. Cada operación liga el solicitante por sesión, nunca acepta `userId` del cliente. Una única solicitud pendiente por usuario/tipo y aprobación no sustituida por usuario/tipo (D04). Renovación pendiente mantiene aprobación previa hasta vencimiento. Al aprobar, sustituir anterior y crear dos avisos en transacción. GP-DEC-045 ratifica seis meses calendario desde aprobación en America/Lima conservando hora local, con ajuste al último día del mes si corresponde y ventana anticipada de 30 días inclusive. `now >= expiresAt` deniega vigencia. Si el dominio no acredita matrícula vigente, la prueba válida de correo conduce a revisión manual sin aprobación automática. Toda decisión automática comprueba política vigente y colisión de correo en transacción. GP-DEC-040–046 y [ADR-0014](../../adr/ADR-0014-verificacion-universitaria-otp.md) limitan la implementación a desarrollo y pruebas con catálogo sintético.
+Precondición transversal: bearer normal, cuenta enabled, perfil completo, universidad seleccionada habilitada. Cada operación liga el solicitante por sesión, nunca acepta `userId` del cliente. Una única solicitud pendiente por usuario/tipo y aprobación no sustituida por usuario/tipo (D04). Renovación pendiente mantiene aprobación previa hasta vencimiento. Al aprobar, sustituir anterior y crear dos avisos en transacción. GP-DEC-045 ratifica seis meses calendario desde aprobación en America/Lima conservando hora local, con ajuste al último día del mes si corresponde y ventana anticipada de 30 días inclusive. `now >= expiresAt` deniega vigencia. Si el dominio no acredita matrícula vigente, la prueba válida de correo conduce a revisión manual sin aprobación automática. Toda decisión automática comprueba política vigente y colisión de correo en transacción. GP-DEC-040–049 y [ADR-0014](../../adr/ADR-0014-verificacion-universitaria-otp.md) limitan la implementación a desarrollo y pruebas con catálogo sintético.
 
 ### 7.1 POST /v1/verifications/university/workspace — diferida por GP-DEC-042
 
@@ -202,7 +202,11 @@ Cubre la vía directa institucional sin OTP, que el SDD contempla pero no asigna
 
 ### 7.2 POST /v1/verifications/university/challenges
 
-Cuerpo `{ "institutionalEmail": "alex@students.universidad-a.example" }`. La universidad se obtiene del perfil. Validar dominio exacto del catálogo habilitado; las políticas de comparación de correo sintético se describen en ADR-0014. Solo usar correo candidato para esta prueba. Si la solicitud pendiente es de la misma vía y correo, reemisión invalida desafío anterior; si hay otra vía pendiente, 409 VERIFICATION_PENDING. No sustituir silenciosamente solicitud distinta. Parámetros ratificados: 6 dígitos generados criptográficamente, 10 min de vigencia, 5 intentos por desafío, 60 s entre emisiones, 5 emisiones en las últimas 60 min por cuenta y por correo normalizado. Los límites agregados adicionales de desarrollo/pruebas constan en ADR-0014 y requieren ratificación para operación real. El reenvío no reinicia los límites acumulados. No devolver OTP, email completo, digest ni existencia de otra cuenta. HMAC sobre ID desafío y código con clave secreta fuera de repositorio.
+Cuerpo inicial `{"institutionalEmail":"alex@students.universidad-a.example","expectedVerificationId":null}`. Para reenviar, enviar el mismo correo y sustituir `null` por el UUID de `pendingRequest.id`. Ambos campos son obligatorios. Omitir el identificador o usar un formato inválido devuelve 400 `VALIDATION_ERROR`. La universidad se obtiene del perfil y el dominio debe coincidir exactamente con la política habilitada.
+
+GP-DEC-048 exige que la precondición coincida con el estado actual bajo bloqueo de cuenta. Un ID desactualizado, un ID sin pendiente o `null` con pendiente devuelven 409 `INVALID_TRANSITION` sin emitir. Si el ID corresponde a otra vía o se intenta cambiar el correo dentro de la misma solicitud, devolver 409 `VERIFICATION_PENDING`. La corrección requiere cancelar explícitamente y luego iniciar una nueva solicitud. El reenvío válido invalida el código anterior.
+
+Código criptográfico de seis dígitos, 10 minutos de vigencia y cinco intentos por desafío. Esperar 60 segundos desde la última emisión de la **cuenta**, incluso si cambió el correo, se canceló la solicitud o falló la entrega. Se mantienen cinco emisiones en las últimas 60 min por cuenta y por correo normalizado y las cuotas de ADR-0014. Para 429 usar `Retry-After` en segundos. Emisión y reenvío comparten límite, independiente del de confirmaciones y solicitudes manuales. Se persiste el HMAC ligado al desafío con clave fuera del repositorio. La respuesta excluye OTP, correo, digest e información sobre otras cuentas.
 
 Respuesta 202 tras registrar desafío y aceptar su envío para procesamiento (no garantiza entrega):
 
@@ -222,6 +226,19 @@ Cuerpo `{ "code": "123456" }`; formato exactamente seis dígitos en cadena. Recu
 
 Cuerpo `{}`; perfil ya determina universidad. 201 VerificationRequestDto pendiente. No admite documento, número DNI, foto de evidencia, texto libre sensible ni URL. Una pendiente previa: 409 VERIFICATION_PENDING; resultado rechazado permite nueva solicitud. Renovación se rige por §7. Revisor autorizado comprueba evidencia admisible y condición vigente fuera del contrato de subida. D04 no permite guardar documentos. El procedimiento presencial/remoto, evidencia, retención y atención son P; habilitar revisión real solo después de aprobación. En desarrollo se opera exclusivamente con datos y revisores sintéticos.
 
+### 7.5 POST /v1/verifications/university/requests/:verificationId/cancel
+
+GP-DEC-047. Cuerpo exacto `{}`, sesión del titular y precondiciones de §7. El ID de ruta identifica la solicitud, incluso si su código está vencido, agotado o ausente. La cancelación invalida sus desafíos sin consumir y registra un único evento en la misma transacción. No altera una aprobación vigente ni sus avisos. Tras cancelar, el usuario puede iniciar otra solicitud de correo o pedir la revisión manual mediante una acción independiente.
+
+| HTTP | Resultado |
+| --- | --- |
+| 204 sin cuerpo | Cancelación efectiva o repetición de la misma cancelación del titular. |
+| 400 | Cuerpo inválido. |
+| 404 `NOT_FOUND` | ID inválido, inexistente o ajeno. |
+| 409 `INVALID_TRANSITION` | Transición incompatible, por ejemplo aprobación o derivación a revisión manual anterior a la cancelación. |
+
+Si gana la cancelación, ni la entrega tardía ni una confirmación o un reenvío desactualizados pueden reabrir la solicitud. Un mensaje ya en tránsito podría llegar con un código inutilizable. Al confirmar o perder la respuesta, consultar §8.2 antes de ofrecer otra vía. Si falla la consulta, bloquear escrituras hasta obtener el estado del servidor.
+
 ## 8. Verificación de edad y estado propio
 
 ### 8.1 POST /v1/verifications/age
@@ -229,6 +246,8 @@ Cuerpo `{}`; perfil ya determina universidad. 201 VerificationRequestDto pendien
 Bearer normal, enabled, perfil completo. Cuerpo `{}`. 201 VerificationRequestDto de tipo age, method manual, status pending. No admitir fecha de nacimiento alternativa en este cuerpo, documento, imagen ni dato biométrico. El servidor calcula edad civil en America/Lima: menor de 18 no puede aprobarse; 18 cumplidos con evidencia válida sí. Propuesta D: cumpleaños de nacimiento 29 de febrero en año no bisiesto se evalúa de forma conservadora el 1 de marzo hasta ratificar regla jurídica/operativa aplicable. Una fecha declarada menor no habilita ninguna función social; propuesta de negar mapa reducido a menores confirmados y declarados bajo umbral, pendiente de ratificación. No confundir rechazo por insuficiencia de evidencia con minoría confirmada. Edad aprobada no expira periódicamente; revaluar cambios de fecha/identidad según política y evitar autoaprobación. Solicitud abierta o aprobación válida sin motivo de revisión: 409; reintento tras rechazo permitido. Modalidad real de comprobación aún P.
 
 ### 8.2 GET /v1/me/verifications
+
+El resumen `university` incluye `issueAvailableAt` (instante ISO UTC del fin de los 60 s por cuenta o `null`). Se calcula incluso sin solicitud o desafío activo. Para emitir, respetar el plazo mayor entre este valor, `activeChallenge.resendAvailableAt` y cualquier `Retry-After` de emisión. Reconsultar con la sesión revalidada al regresar a la app. Los tiempos del cliente son orientativos y el servidor decide cada operación.
 
 Bearer normal, propio, incluso incompleto. 200 `{ "university": <VerificationSummaryDto>, "age": <VerificationSummaryDto>, "serverTime": <ISO UTC> }`. No IDs ni datos del revisor. Motivos de rechazo comunicables (propuestos): `INSUFFICIENT_EVIDENCE`, `NOT_ACTIVE_STUDENT`, `AGE_BELOW_MINIMUM`, `IDENTITY_MISMATCH`, `INCONSISTENT_DATA`. No registrar texto libre de documento. El acceso restringido por suspensión solo dispone de derechos/soporte definidos, no de este endpoint salvo ratificación posterior.
 
@@ -314,6 +333,6 @@ Fuente: `GoPlan_M1_Paquete_Documental_v0.1.zip`, entrada `GoPlan_D05_Contratos_A
 
 [SRS vigente](../../requirements/SRS.md) · [SDD](SDD.md) · [D04](DATA_MODEL.md) · [D05](API_CONTRACTS.md) · [D06](TEST_PLAN.md) · [D07](IMPLEMENTATION_BACKLOG.md) · [ADR-0010](../../adr/ADR-0010-migraciones-formales.md) · [ADR-0011](../../adr/ADR-0011-sesiones-opacas.md)
 
-Se conservan versión, fecha e identificadores del original. La consolidación inicial clasificó la ausencia de refresh propio como D conforme a D06 §14. El registro posterior de GP-DEC-023 y GP-DEC-027 se refleja en §5. La fotografía propia está contemplada en ADR-0013. GP-DEC-040–046 actualizan la vía OTP, el calendario y los avisos. Workspace se difiere. Los roles y la evidencia de revisión siguen pendientes. La evidencia de implementación se registra en PROJECT_STATUS.md.
+Se conservan versión, fecha e identificadores del original. La consolidación inicial clasificó la ausencia de refresh propio como D conforme a D06 §14. El registro posterior de GP-DEC-023 y GP-DEC-027 se refleja en §5. La fotografía propia está contemplada en ADR-0013. GP-DEC-040–049 actualizan la vía OTP, la cancelación, el calendario y los avisos. Workspace se difiere. Los roles y la evidencia de revisión siguen pendientes. La evidencia de implementación se registra en PROJECT_STATUS.md.
 
 Se conservan las puertas G0–G4 de D07: integrar documentos no autoriza implementación ni datos reales y no cierra GP-REQ-001, GP-TECH-001 ni M0/M1. Los comentarios sobre futuras entregas reflejan la secuencia de elaboración original; los enlaces anteriores señalan sus documentos complementarios en esta consolidación.

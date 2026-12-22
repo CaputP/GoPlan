@@ -19,7 +19,43 @@ const {
 const {
   reserveRate,
   challengeAvailable,
+  issueAvailableAt,
 } = require('../../dist/university-verification/verification-repository.js');
+
+test('GP-DEC-049 the account interval ends exactly 60 seconds after the last issue', () => {
+  const latest = new Date('2026-12-21T12:00:00.123Z');
+  const deadline = latest.getTime() + 60_000;
+  assert.equal(issueAvailableAt(null, latest), null);
+  for (const offset of [-1, 0, 1]) {
+    assert.deepEqual(
+      issueAvailableAt(latest, new Date(deadline + offset)),
+      offset < 0 ? new Date(deadline) : null,
+    );
+  }
+});
+
+test('GP-DEC-047 cancellation or code invalidation independently prevents confirmation', () => {
+  const at = new Date('2026-12-21T12:00:00.000Z');
+  for (const delivery_status of ['accepted', 'uncertain']) {
+    const active = {
+      verification_status: 'pending',
+      delivery_status,
+      attempts: 0,
+      consumed_at: null,
+      invalidated_at: null,
+      expires_at: new Date(at.getTime() + 600_000),
+    };
+    assert.equal(challengeAvailable(active, at), true);
+    assert.equal(
+      challengeAvailable({ ...active, verification_status: 'cancelled' }, at),
+      false,
+    );
+    assert.equal(
+      challengeAvailable({ ...active, invalidated_at: at }, at),
+      false,
+    );
+  }
+});
 
 test('QA-M1-035 a code is unavailable at and after its ten-minute deadline', () => {
   const start = Date.UTC(2026, 11, 20, 14);
@@ -217,7 +253,7 @@ test('QA-M1-040 simulated mail accepts synthetic addresses only and delivery out
   );
 });
 
-function rateFixture(counts) {
+function rateFixture(counts, elapsedMs = null) {
   const at = new Date('2026-12-20T14:00:00.000Z');
   const locks = [];
   const queries = [];
@@ -230,6 +266,11 @@ function rateFixture(counts) {
         return { rows: [] };
       }
       if (sql === 'SELECT clock_timestamp() AS at') return { rows: [{ at }] };
+      if (sql.includes('max(c.created_at) AS latest')) {
+        const latest =
+          elapsedMs === null ? null : new Date(at.getTime() - elapsedMs);
+        return { rows: [{ latest }] };
+      }
       if (sql.includes('SELECT count(*)::integer AS count')) {
         const [, scope] = sql.match(/AND (account|email|origin)_digest=\$2/);
         assert.ok(
@@ -264,6 +305,30 @@ function rateFixture(counts) {
   };
   return { client, at, locks, queries, stored, cleanup };
 }
+
+test('GP-DEC-049 Retry-After rounds up and combines the issue interval with rolling quotas', async () => {
+  for (const [elapsed, quota, expected] of [
+    [59_999, 0, 1],
+    [60_000, 0, null],
+    [10_000, 5, 50],
+    [10_000, 90, 90],
+  ]) {
+    const fixture = rateFixture(
+      quota ? { account: { count: 5, retry: quota } } : {},
+      elapsed,
+    );
+    const rate = await reserveRate(
+      fixture.client,
+      key,
+      'issue',
+      userId,
+      emailKey,
+      origin,
+    );
+    assert.equal(rate.retryAfterSeconds, expected);
+    assert.equal(fixture.stored.length, expected === null ? 1 : 0);
+  }
+});
 
 test('QA-M1-034 rolling hourly reservations enforce all scope limits and persist only admitted events', async () => {
   const limits = {

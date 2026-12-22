@@ -145,6 +145,7 @@ class VerificationSummary {
     this.pending,
     this.rejection,
     this.challenge,
+    this.issueAvailableAt,
     this.renewalAvailableAt,
   });
 
@@ -164,15 +165,18 @@ class VerificationSummary {
           ? null
           : VerificationApproval.fromJson(approval);
       UniversityActiveChallenge? challenge;
+      DateTime? issueAt;
       DateTime? renewalAt;
       if (university) {
         if (json case {
           'activeChallenge': final Object? active,
+          'issueAvailableAt': final String? issue,
           'renewalAvailableAt': final String? renewal,
         }) {
           challenge = active == null
               ? null
               : UniversityActiveChallenge.fromJson(active);
+          issueAt = issue == null ? null : _utc(issue);
           renewalAt = renewal == null ? null : _utc(renewal);
         } else {
           return _invalid();
@@ -189,6 +193,7 @@ class VerificationSummary {
             ? null
             : VerificationRejection.fromJson(rejection),
         challenge: challenge,
+        issueAvailableAt: issueAt,
         renewalAvailableAt: renewalAt,
       );
     }
@@ -200,6 +205,7 @@ class VerificationSummary {
   final VerificationPending? pending;
   final VerificationRejection? rejection;
   final UniversityActiveChallenge? challenge;
+  final DateTime? issueAvailableAt;
   final DateTime? renewalAvailableAt;
 }
 
@@ -271,12 +277,14 @@ abstract interface class VerificationApi {
   Future<OwnVerifications> ownVerifications(String token);
   Future<UniversityChallengeReceipt> issueUniversityCode(
     String token,
-    String institutionalEmail,
-  );
+    String institutionalEmail, {
+    required String? expectedVerificationId,
+  });
   Future<void> confirmUniversityCode(
     String token,
     String challengeId,
     String code,
   );
   Future<void> requestUniversityReview(String token);
+  Future<void> cancelUniversityRequest(String token, String verificationId);
 }

@@ -24,16 +24,18 @@ import { assertVerificationSchema } from './verification-schema';
 import {
   addVerificationEvent,
   approveRequest,
+  cancelOwnRequest,
   challengeAvailable,
   commitCodeAttempt,
   convertToManual,
   createChallenge,
   createRequest,
+  databaseTime,
   emailConflict,
   findDomainPolicy,
   finishDelivery,
   invalidateUniversity,
-  latestEmission,
+  issueIntervalSeconds,
   readOwnChallenge,
   readRequestSummary,
   readSyntheticUniversity,
@@ -50,6 +52,8 @@ const failure = (status: number, code: string, retry?: number) => ({
 });
 const success = <T>(value: T) => ({ value });
 const completed = <T>(result: Outcome<T>) => 'value' in result;
+const uuidPattern =
+  /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
 
 function unwrap<T>(outcome: Outcome<T> | undefined): T | undefined {
   if (!outcome) return undefined;
@@ -64,6 +68,7 @@ const earlyRenewal = (history: VerificationRow[], at: Date) =>
 const emptySummary = () => ({
   ...unstartedVerification(),
   activeChallenge: null,
+  issueAvailableAt: null,
   renewalAvailableAt: null,
 });
 
@@ -124,10 +129,21 @@ export class UniversityVerificationService {
     );
   }
 
-  async issueChallenge(token: string, emailInput: string, source: string) {
+  async issueChallenge(
+    token: string,
+    emailInput: string,
+    expectedVerificationId: string | null,
+    source: string,
+  ) {
     const normalized = normalizeInstitutionalEmail(emailInput);
-    if (!normalized)
+    if (
+      !normalized ||
+      (expectedVerificationId !== null &&
+        (typeof expectedVerificationId !== 'string' ||
+          !uuidPattern.test(expectedVerificationId)))
+    )
       throw new UniversityVerificationError(400, 'VALIDATION_ERROR');
+    const expectedId = expectedVerificationId?.toLowerCase() ?? null;
     const key = this.key;
     const outcome = await this.sessions.withValidSession(
       token,
@@ -143,6 +159,10 @@ export class UniversityVerificationService {
         if (earlyRenewal(history, at))
           return failure(409, 'INVALID_TRANSITION');
         let pending = history.find((row) => row.status === 'pending');
+        // This account is locked until the reservation commits. A stale
+        // resend must never turn into a fresh request after cancellation.
+        if ((pending?.id ?? null) !== expectedId)
+          return failure(409, 'INVALID_TRANSITION');
         if (
           pending &&
           (pending.method !== 'institutional_email' ||
@@ -150,18 +170,6 @@ export class UniversityVerificationService {
             pending.university_id !== universityId)
         )
           return failure(409, 'VERIFICATION_PENDING');
-        if (pending) {
-          const latest = await latestEmission(client, pending.id);
-          if (latest && at.getTime() - latest.getTime() < 60000)
-            return failure(
-              429,
-              'RATE_LIMITED',
-              Math.max(
-                1,
-                Math.ceil((latest.getTime() + 60000 - at.getTime()) / 1000),
-              ),
-            );
-        }
         const rate = await reserveRate(
           client,
           key,
@@ -240,7 +248,7 @@ export class UniversityVerificationService {
       verificationId: issued.verificationId,
       challengeId: issued.challengeId,
       expiresAt: issued.expiresAt.toISOString(),
-      resendAfterSeconds: 60,
+      resendAfterSeconds: issueIntervalSeconds,
       serverTime: issued.serverTime.toISOString(),
     };
   }
@@ -251,10 +259,7 @@ export class UniversityVerificationService {
     code: string,
     source: string,
   ) {
-    if (
-      !/^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i.test(id) ||
-      !/^\d{6}$/.test(code)
-    )
+    if (!uuidPattern.test(id) || !/^\d{6}$/.test(code))
       throw new UniversityVerificationError(400, 'VALIDATION_ERROR');
     const key = this.key;
     const outcome = await this.sessions.withValidSession(
@@ -336,6 +341,34 @@ export class UniversityVerificationService {
           verification: verificationDto(row),
           summary: await readRequestSummary(client, userId, rate.at),
         });
+      },
+      undefined,
+      { touchIf: completed },
+    );
+    return unwrap(outcome);
+  }
+
+  async cancelRequest(token: string, verificationId: string) {
+    if (!uuidPattern.test(verificationId))
+      throw new UniversityVerificationError(404, 'NOT_FOUND');
+    const outcome = await this.sessions.withValidSession(
+      token,
+      async (client, userId, at) => {
+        await assertVerificationSchema(client);
+        if (!this.key) return failure(503, 'SERVICE_UNAVAILABLE');
+        const eligibility = await this.eligibleUniversity(client, userId, at);
+        if ('error' in eligibility) return eligibility;
+        const result = await cancelOwnRequest(
+          client,
+          userId,
+          eligibility.value,
+          verificationId,
+          await databaseTime(client),
+        );
+        if (result === 'not_found') return failure(404, 'NOT_FOUND');
+        if (result === 'invalid_transition')
+          return failure(409, 'INVALID_TRANSITION');
+        return success(true);
       },
       undefined,
       { touchIf: completed },

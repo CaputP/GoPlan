@@ -56,6 +56,11 @@ const twoMembers = new RegExp(
 const jsonString = String.raw`"(?:[^"\\]|\\.)*"`;
 const primitive = String.raw`(?:${jsonString}|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|null|true|false)`;
 const profileMember = String.raw`(${jsonString})\s*:\s*${primitive}`;
+// A new request requires an explicit null alongside the email. Count the raw
+// members before checking both decoded keys so duplicate keys cannot pass.
+const universityIssueBody = new RegExp(
+  String.raw`^\s*\{\s*${profileMember}\s*,\s*${profileMember}\s*\}\s*$`,
+);
 const profileObject = new RegExp(
   String.raw`^\s*\{\s*${profileMember}(?:\s*,\s*${profileMember})*\s*\}\s*$`,
 );
@@ -276,6 +281,9 @@ export class AuthTransportFilter extends BaseExceptionFilter {
       path !== '/v1/me/verifications' &&
       path !== '/v1/verifications/university/challenges' &&
       path !== '/v1/verifications/university/manual' &&
+      !/^\/v1\/verifications\/university\/requests\/[^/]+\/cancel$/.test(
+        path ?? '',
+      ) &&
       !/^\/v1\/verifications\/university\/challenges\/[^/]+\/confirm$/.test(
         path ?? '',
       )
@@ -451,12 +459,18 @@ export class AuthController {
   ) {
     try {
       const token = bearer(request);
-      const payload = verificationBody(request, oneMember);
-      if (typeof payload?.institutionalEmail !== 'string')
+      const payload = verificationBody(request, universityIssueBody);
+      const expectedId = payload?.expectedVerificationId;
+      if (
+        typeof payload?.institutionalEmail !== 'string' ||
+        (expectedId !== null &&
+          (typeof expectedId !== 'string' || !uuidPattern.test(expectedId)))
+      )
         throw invalidRequest();
       const result = await this.verification.issueChallenge(
         token,
         payload.institutionalEmail,
+        expectedId,
         socketSource(request),
       );
       if (!result) throw invalidSession();
@@ -489,6 +503,26 @@ export class AuthController {
       );
       if (!result) throw invalidSession();
       return result;
+    } catch (error) {
+      throw this.protectedError(error, response);
+    }
+  }
+
+  @Post('verifications/university/requests/:verificationId/cancel')
+  @HttpCode(204)
+  @Header('Cache-Control', 'no-store')
+  async cancelUniversityRequest(
+    @Param('verificationId') verificationId: string,
+    @Req() request: NodeRequest,
+    @Res({ passthrough: true }) response: NodeResponse,
+  ) {
+    try {
+      const token = bearer(request);
+      verificationBody(request, noMembers);
+      if (!uuidPattern.test(verificationId))
+        throw authError(404, 'NOT_FOUND', 'El recurso no está disponible.');
+      if (!(await this.verification.cancelRequest(token, verificationId)))
+        throw invalidSession();
     } catch (error) {
       throw this.protectedError(error, response);
     }

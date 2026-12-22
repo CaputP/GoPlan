@@ -293,16 +293,43 @@ class DioAuthApi implements AuthApi, ProfileApi, VerificationApi {
   @override
   Future<UniversityChallengeReceipt> issueUniversityCode(
     String token,
-    String institutionalEmail,
-  ) async => UniversityChallengeReceipt.fromJson(
+    String institutionalEmail, {
+    required String? expectedVerificationId,
+  }) async {
+    if (expectedVerificationId != null &&
+        !verificationIdPattern.hasMatch(expectedVerificationId)) {
+      throw const ApiException(ApiFailure.http, statusCode: 400);
+    }
+    return UniversityChallengeReceipt.fromJson(
+      await _request(
+        'v1/verifications/university/challenges',
+        method: 'POST',
+        token: token,
+        data: {
+          'institutionalEmail': institutionalEmail,
+          'expectedVerificationId': expectedVerificationId,
+        },
+        expectedStatus: 202,
+      ),
+    );
+  }
+
+  @override
+  Future<void> cancelUniversityRequest(
+    String token,
+    String verificationId,
+  ) async {
+    if (!verificationIdPattern.hasMatch(verificationId)) {
+      throw const ApiException(ApiFailure.http, statusCode: 400);
+    }
     await _request(
-      'v1/verifications/university/challenges',
+      'v1/verifications/university/requests/$verificationId/cancel',
       method: 'POST',
       token: token,
-      data: {'institutionalEmail': institutionalEmail},
-      expectedStatus: 202,
-    ),
-  );
+      data: <String, Object?>{},
+      expectedStatus: 204,
+    );
+  }
 
   @override
   Future<void> confirmUniversityCode(

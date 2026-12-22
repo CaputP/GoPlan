@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import sharp from 'sharp';
+import { queueBehindLock } from './identity-cases.mjs';
 import {
   approveRequest,
   createRequest,
@@ -108,13 +109,24 @@ export async function testUniversityVerificationCases(
     assert.equal((await uploaded.json()).profileComplete, true);
     return { token, id: account.me.id };
   };
-  const challenge = (token, institutionalEmail) =>
-    post(challengePath, token, { institutionalEmail });
+  const challenge = (
+    token,
+    institutionalEmail,
+    expectedVerificationId = null,
+  ) =>
+    post(challengePath, token, { institutionalEmail, expectedVerificationId });
   const confirm = (token, id, code) =>
     post(`${challengePath}/${id}/confirm`, token, { code });
+  const cancel = (token, id) =>
+    post(`/v1/verifications/university/requests/${id}/cancel`, token, {});
+  const expectCancelled = async (response) => {
+    assert.equal(response.status, 204);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.equal(await response.text(), '');
+  };
   const manual = (token) => post(manualPath, token, {});
-  const issue = async (token, email) => {
-    const response = await challenge(token, email);
+  const issue = async (token, email, expectedVerificationId = null) => {
+    const response = await challenge(token, email, expectedVerificationId);
     assert.equal(response.status, 202);
     assert.equal(response.headers.get('cache-control'), 'no-store');
     const result = await response.json();
@@ -140,6 +152,23 @@ export async function testUniversityVerificationCases(
     (
       await read('SELECT * FROM goplan_data.verifications WHERE id=$1', [id])
     )[0];
+  const cancellations = (id) =>
+    read(
+      `SELECT actor_id, actor_kind, previous_status, new_status, reason_code, occurred_at
+         FROM goplan_data.verification_events
+        WHERE verification_id=$1 AND action='cancelled'`,
+      [id],
+    );
+  const inAccountOrder = (account, ...operations) =>
+    queueBehindLock(
+      admin,
+      [
+        'SELECT id FROM goplan_data.users WHERE id = $1 FOR NO KEY UPDATE',
+        [account.id],
+      ],
+      'SELECT administrative_status FROM goplan_data.users%',
+      operations,
+    );
   // Timestamp-dependent QA uses an isolated database and shifts both ends of
   // the immutable ten-minute window by the same amount.
   const shiftChallenge = (id, seconds) =>
@@ -183,7 +212,10 @@ export async function testUniversityVerificationCases(
         await request(challengePath, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ institutionalEmail: studentEmail('auth') }),
+          body: JSON.stringify({
+            institutionalEmail: studentEmail('auth'),
+            expectedVerificationId: null,
+          }),
         }),
         401,
         'AUTH_REQUIRED',
@@ -195,6 +227,11 @@ export async function testUniversityVerificationCases(
         'PROFILE_INCOMPLETE',
       );
       await error(await manual(account.accessToken), 403, 'PROFILE_INCOMPLETE');
+      await error(
+        await cancel(account.accessToken, randomUUID()),
+        403,
+        'PROFILE_INCOMPLETE',
+      );
       assert.equal(
         (await summary(account.accessToken)).effectiveStatus,
         'not_started',
@@ -204,6 +241,11 @@ export async function testUniversityVerificationCases(
         [account.me.id],
       );
       await error(await manual(account.accessToken), 401, 'SESSION_INVALID');
+      await error(
+        await cancel(account.accessToken, randomUUID()),
+        401,
+        'SESSION_INVALID',
+      );
       await error(
         await request(summariesPath, { headers: headers(account.accessToken) }),
         401,
@@ -239,6 +281,7 @@ export async function testUniversityVerificationCases(
       await error(
         await post(challengePath, account.token, {
           institutionalEmail: studentEmail('metadata'),
+          expectedVerificationId: null,
           userId: randomUUID(),
         }),
         400,
@@ -251,7 +294,7 @@ export async function testUniversityVerificationCases(
             ...headers(account.token),
             'Content-Type': 'application/json',
           },
-          body: '{"institutionalEmail":"one@students.universidad-a.example","institutionalEmail":"two@students.universidad-a.example"}',
+          body: '{"institutionalEmail":"one@students.universidad-a.example","institutionalEmail":"two@students.universidad-a.example","expectedVerificationId":null}',
         }),
         400,
         'VALIDATION_ERROR',
@@ -278,6 +321,10 @@ export async function testUniversityVerificationCases(
       assert.equal(status.effectiveStatus, 'pending');
       assert.equal(status.activeChallenge.challengeId, issued.challengeId);
       assert.equal(status.activeChallenge.deliveryStatus, 'accepted');
+      assert.equal(
+        status.issueAvailableAt,
+        status.activeChallenge.resendAvailableAt,
+      );
       assert.ok(!JSON.stringify(status).includes(email));
       assert.equal(
         (await verificationRow(issued.verificationId)).status,
@@ -296,11 +343,15 @@ export async function testUniversityVerificationCases(
       const account = await complete('resends');
       const email = studentEmail('resends');
       let current = await issue(account.token, email);
-      await error(await challenge(account.token, email), 429, 'RATE_LIMITED');
+      await error(
+        await challenge(account.token, email, current.verificationId),
+        429,
+        'RATE_LIMITED',
+      );
       for (let i = 1; i < 5; i++) {
         const previous = current;
         await shiftChallenge(previous.challengeId, 61);
-        current = await issue(account.token, email);
+        current = await issue(account.token, email, previous.verificationId);
         assert.equal(current.verificationId, previous.verificationId);
         assert.notEqual(current.challengeId, previous.challengeId);
         assert.ok((await challengeRow(previous.challengeId)).invalidated_at);
@@ -311,18 +362,345 @@ export async function testUniversityVerificationCases(
         );
       }
       await shiftChallenge(current.challengeId, 61);
-      await error(await challenge(account.token, email), 429, 'RATE_LIMITED');
+      await error(
+        await challenge(account.token, email, current.verificationId),
+        429,
+        'RATE_LIMITED',
+      );
       const { n } = (
         await read(
           "SELECT count(*)::int AS n FROM goplan_data.university_verification_rate_events WHERE operation='issue'",
         )
       )[0];
       assert.equal(n, 5);
+      await expectCancelled(
+        await cancel(account.token, current.verificationId),
+      );
+      const stillLimited = await challenge(
+        account.token,
+        studentEmail('changed'),
+      );
+      await error(stillLimited, 429, 'RATE_LIMITED');
+      assert.ok(Number(stillLimited.headers.get('retry-after')) > 60);
       const second = await complete('resends-other');
       await error(await challenge(second.token, email), 429, 'RATE_LIMITED');
       await assert.doesNotReject(() =>
         issue(second.token, studentEmail('different')),
       );
+    },
+  );
+
+  await caseTest(
+    'GP-DEC-047/048 cancellation is private, idempotent under contention and retains a single audit event',
+    async () => {
+      const owner = await complete('cancel-owner');
+      const outsider = await complete('cancel-outsider');
+      const email = studentEmail('cancel-owner');
+      const issued = await issue(owner.token, email);
+      const id = issued.verificationId;
+      const foreign = await error(
+        await cancel(outsider.token, id),
+        404,
+        'NOT_FOUND',
+      );
+      const missing = await error(
+        await cancel(outsider.token, randomUUID()),
+        404,
+        'NOT_FOUND',
+      );
+      assert.equal(foreign.error.message, missing.error.message);
+      await error(
+        await challenge(outsider.token, email, id),
+        409,
+        'INVALID_TRANSITION',
+      );
+      await error(
+        await cancel(owner.token, issued.challengeId),
+        404,
+        'NOT_FOUND',
+      );
+      await error(
+        await challenge(owner.token, email),
+        409,
+        'INVALID_TRANSITION',
+      );
+      await error(
+        await challenge(owner.token, email, randomUUID()),
+        409,
+        'INVALID_TRANSITION',
+      );
+      await error(
+        await challenge(owner.token, studentEmail('corrected'), id),
+        409,
+        'VERIFICATION_PENDING',
+      );
+      await error(await manual(owner.token), 409, 'VERIFICATION_PENDING');
+      assert.equal(deliveredMessages.size, 1);
+      const wrong = issued.code === '000000' ? '111111' : '000000';
+      await error(
+        await confirm(owner.token, issued.challengeId, wrong),
+        400,
+        'INVALID_CODE',
+      );
+      const rates = () =>
+        read(
+          'SELECT id,operation FROM goplan_data.university_verification_rate_events ORDER BY operation',
+        );
+      const before = await rates();
+      assert.deepEqual(
+        before.map((entry) => entry.operation),
+        ['confirm', 'issue'],
+      );
+      const remove = () => cancel(owner.token, id);
+      const replies = await inAccountOrder(owner, remove, remove);
+      for (const response of replies) await expectCancelled(response);
+      assert.deepEqual(await rates(), before);
+      const stored = await verificationRow(id);
+      assert.equal(stored.status, 'cancelled');
+      assert.equal(stored.reason_code, 'USER_CANCELLED');
+      assert.ok(stored.ended_at);
+      assert.equal(stored.institutional_email_key, email);
+      assert.deepEqual(await cancellations(id), [
+        {
+          actor_id: owner.id,
+          actor_kind: 'user',
+          previous_status: 'pending',
+          new_status: 'cancelled',
+          reason_code: 'USER_CANCELLED',
+          occurred_at: stored.ended_at,
+        },
+      ]);
+      const row = await challengeRow(issued.challengeId);
+      assert.ok(row.invalidated_at);
+      assert.equal(row.attempts, 1);
+      assert.equal(row.consumed_at, null);
+      await error(
+        await confirm(owner.token, issued.challengeId, issued.code),
+        409,
+        'CHALLENGE_UNAVAILABLE',
+      );
+      assert.ok(!JSON.stringify(appLogs).includes(email));
+    },
+  );
+
+  await caseTest(
+    'GP-DEC-047/048/049 GET reconciles a discarded reply and a corrected mailbox retains the account wait',
+    async () => {
+      const owner = await complete('cancel-correct');
+      const email = studentEmail('cancel-typo');
+      const corrected = studentEmail('cancel-correct');
+      const first = await issue(owner.token, email);
+      const deadline = new Date(
+        Date.parse(first.serverTime) + 60_000,
+      ).toISOString();
+      // Discard the HTTP reply. The next action relies entirely on the subsequent GET.
+      await cancel(owner.token, first.verificationId);
+      const current = await summary(owner.token);
+      assert.equal(current.effectiveStatus, 'not_started');
+      assert.equal(current.pendingRequest, null);
+      assert.equal(current.activeChallenge, null);
+      assert.equal(current.issueAvailableAt, deadline);
+      const own = await (await me(owner.token)).json();
+      assert.equal(own.verifications.university.issueAvailableAt, deadline);
+      assert.equal(own.capabilities.socialEligible, false);
+      const tooEarly = await challenge(owner.token, corrected);
+      await error(tooEarly, 429, 'RATE_LIMITED');
+      assert.ok(Number(tooEarly.headers.get('retry-after')) <= 60);
+      assert.equal(deliveredMessages.size, 1);
+      assert.equal(await count('university_verification_rate_events'), 1);
+      await shiftChallenge(first.challengeId, 61);
+      assert.equal((await summary(owner.token)).issueAvailableAt, null);
+      await error(
+        await challenge(owner.token, email, first.verificationId),
+        409,
+        'INVALID_TRANSITION',
+      );
+      const next = await issue(owner.token, corrected);
+      assert.notEqual(next.verificationId, first.verificationId);
+      await expectCancelled(await cancel(owner.token, first.verificationId));
+      await error(
+        await challenge(owner.token, corrected, first.verificationId),
+        409,
+        'INVALID_TRANSITION',
+      );
+      assert.equal(
+        (await summary(owner.token)).pendingRequest.id,
+        next.verificationId,
+      );
+      assert.equal((await cancellations(first.verificationId)).length, 1);
+      assert.equal(deliveredMessages.size, 2);
+      assert.equal(await count('university_verification_rate_events'), 2);
+      assert.equal(
+        (await confirm(owner.token, next.challengeId, next.code)).status,
+        200,
+      );
+    },
+  );
+
+  await caseTest(
+    'GP-DEC-047 an expired challenge can be cancelled and followed by an explicit manual request',
+    async () => {
+      const owner = await complete('cancel-expired');
+      const issued = await issue(owner.token, studentEmail('cancel-expired'));
+      await shiftChallenge(issued.challengeId, 601);
+      assert.equal((await summary(owner.token)).activeChallenge, null);
+      await error(await manual(owner.token), 409, 'VERIFICATION_PENDING');
+      await expectCancelled(await cancel(owner.token, issued.verificationId));
+      assert.ok((await challengeRow(issued.challengeId)).invalidated_at);
+      assert.equal((await summary(owner.token)).pendingRequest, null);
+      const created = await manual(owner.token);
+      assert.equal(created.status, 201);
+      const pending = await created.json();
+      assert.equal(pending.method, 'manual');
+      await error(
+        await cancel(owner.token, pending.id),
+        409,
+        'INVALID_TRANSITION',
+      );
+      assert.equal((await summary(owner.token)).pendingRequest.id, pending.id);
+    },
+  );
+
+  await caseTest(
+    'GP-DEC-047 an audit write failure rolls back cancellation and challenge invalidation together',
+    async () => {
+      const owner = await complete('cancel-rollback');
+      const issued = await issue(owner.token, studentEmail('cancel-rollback'));
+      const id = issued.verificationId;
+      await admin.query(`
+        CREATE FUNCTION goplan_data.qa_cancel_failure() RETURNS trigger LANGUAGE plpgsql AS $$
+          BEGIN RAISE EXCEPTION 'synthetic cancellation audit failure'; END
+        $$;
+        CREATE TRIGGER qa_cancel_failure BEFORE INSERT ON goplan_data.verification_events
+        FOR EACH ROW WHEN (NEW.action = 'cancelled') EXECUTE FUNCTION goplan_data.qa_cancel_failure()
+      `);
+      try {
+        await error(await cancel(owner.token, id), 503, 'SERVICE_UNAVAILABLE');
+      } finally {
+        await admin.query(`
+          DROP TRIGGER qa_cancel_failure ON goplan_data.verification_events;
+          DROP FUNCTION goplan_data.qa_cancel_failure()
+        `);
+      }
+      assert.equal((await verificationRow(id)).status, 'pending');
+      assert.equal(
+        (await challengeRow(issued.challengeId)).invalidated_at,
+        null,
+      );
+      assert.deepEqual(await cancellations(id), []);
+      assert.equal(
+        (await confirm(owner.token, issued.challengeId, issued.code)).status,
+        200,
+      );
+    },
+  );
+
+  await caseTest(
+    'GP-DEC-047 confirmation and cancellation are mutually exclusive in both account lock orders',
+    async () => {
+      for (const cancelFirst of [true, false]) {
+        const owner = await complete('cancel-race-' + cancelFirst);
+        const issued = await issue(
+          owner.token,
+          studentEmail('cancel-race-' + cancelFirst),
+        );
+        const remove = () => cancel(owner.token, issued.verificationId);
+        const accept = () =>
+          confirm(owner.token, issued.challengeId, issued.code);
+        const [first, second] = await inAccountOrder(
+          owner,
+          ...(cancelFirst ? [remove, accept] : [accept, remove]),
+        );
+        if (cancelFirst) {
+          await expectCancelled(first);
+          await error(second, 409, 'CHALLENGE_UNAVAILABLE');
+        } else {
+          assert.equal(first.status, 200);
+          await error(second, 409, 'INVALID_TRANSITION');
+        }
+        const code = await challengeRow(issued.challengeId);
+        assert.equal(Boolean(code.consumed_at), !cancelFirst);
+        assert.equal(Boolean(code.invalidated_at), cancelFirst);
+        assert.equal(
+          (await cancellations(issued.verificationId)).length,
+          cancelFirst ? 1 : 0,
+        );
+        assert.equal(
+          (await notices(issued.verificationId)).length,
+          cancelFirst ? 0 : 2,
+        );
+        const current = await summary(owner.token);
+        assert.equal(current.pendingRequest, null);
+        assert.equal(
+          current.effectiveStatus,
+          cancelFirst ? 'not_started' : 'approved',
+        );
+      }
+    },
+  );
+
+  await caseTest(
+    'GP-DEC-048 a queued resend cannot create a new verification after cancellation wins',
+    async () => {
+      const owner = await complete('cancel-before-resend');
+      const email = studentEmail('cancel-before-resend');
+      const issued = await issue(owner.token, email);
+      await shiftChallenge(issued.challengeId, 61);
+      const [cancelled, resend] = await inAccountOrder(
+        owner,
+        () => cancel(owner.token, issued.verificationId),
+        () => challenge(owner.token, email, issued.verificationId),
+      );
+      await expectCancelled(cancelled);
+      await error(resend, 409, 'INVALID_TRANSITION');
+      assert.equal((await summary(owner.token)).pendingRequest, null);
+      assert.equal(deliveredMessages.size, 1);
+      assert.equal(await count('university_verification_rate_events'), 1);
+    },
+  );
+
+  await caseTest(
+    'GP-DEC-047/049 cancellation during resend invalidates every challenge before a late delivery receipt',
+    async () => {
+      const owner = await complete('cancel-in-flight');
+      const email = studentEmail('cancel-in-flight');
+      const first = await issue(owner.token, email);
+      await shiftChallenge(first.challengeId, 61);
+      let release;
+      setDeliveryOutcome(
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+      );
+      const sending = challenge(owner.token, email, first.verificationId);
+      try {
+        const deadline = Date.now() + 2000;
+        while (deliveredMessages.size < 2 && Date.now() < deadline)
+          await delay(20);
+        assert.equal(deliveredMessages.size, 2);
+        await expectCancelled(await cancel(owner.token, first.verificationId));
+      } finally {
+        release('accepted');
+        await sending;
+      }
+      await error(await sending, 409, 'CHALLENGE_UNAVAILABLE');
+      const current = await summary(owner.token);
+      assert.equal(current.pendingRequest, null);
+      assert.equal(current.activeChallenge, null);
+      assert.ok(current.issueAvailableAt);
+      assert.equal(await count('university_verification_rate_events'), 2);
+      for (const { challengeId, code } of deliveredMessages.values()) {
+        const row = await challengeRow(challengeId);
+        assert.equal(row.verification_id, first.verificationId);
+        assert.ok(row.invalidated_at);
+        assert.equal(row.consumed_at, null);
+        await error(
+          await confirm(owner.token, challengeId, code),
+          409,
+          'CHALLENGE_UNAVAILABLE',
+        );
+      }
+      assert.equal((await cancellations(first.verificationId)).length, 1);
     },
   );
 
@@ -368,7 +746,7 @@ export async function testUniversityVerificationCases(
         409,
         'CHALLENGE_UNAVAILABLE',
       );
-      const issued = await issue(owner.token, email);
+      const issued = await issue(owner.token, email, expired.verificationId);
       await error(
         await confirm(outsider.token, issued.challengeId, issued.code),
         404,
@@ -401,6 +779,8 @@ export async function testUniversityVerificationCases(
         'pending',
       );
       assert.equal((await notices(issued.verificationId)).length, 0);
+      await expectCancelled(await cancel(owner.token, issued.verificationId));
+      assert.equal((await manual(owner.token)).status, 201);
     },
   );
 
@@ -409,8 +789,10 @@ export async function testUniversityVerificationCases(
     async () => {
       const account = await complete('confirmation-quota');
       const email = studentEmail('confirmation-quota');
+      let pendingId = null;
       for (let challengeNumber = 0; challengeNumber < 4; challengeNumber++) {
-        const current = await issue(account.token, email);
+        const current = await issue(account.token, email, pendingId);
+        pendingId = current.verificationId;
         const wrong = current.code === '000000' ? '111111' : '000000';
         for (let attempt = 0; attempt < 5; attempt++) {
           await error(
@@ -421,7 +803,7 @@ export async function testUniversityVerificationCases(
         }
         await shiftChallenge(current.challengeId, 61);
       }
-      const blocked = await issue(account.token, email);
+      const blocked = await issue(account.token, email, pendingId);
       await error(
         await confirm(account.token, blocked.challengeId, blocked.code),
         429,
@@ -505,6 +887,11 @@ export async function testUniversityVerificationCases(
       assert.equal(mixedResult.verification.status, 'pending');
       assert.equal(mixedResult.verification.method, 'manual');
       assert.equal(mixedResult.summary.activeChallenge, null);
+      await error(
+        await cancel(mixed.token, mixedCode.verificationId),
+        409,
+        'INVALID_TRANSITION',
+      );
       const reviewed = await complete('manual-domain', universityC);
       const reviewedCode = await issue(
         reviewed.token,
@@ -576,20 +963,28 @@ export async function testUniversityVerificationCases(
         409,
         'CHALLENGE_UNAVAILABLE',
       );
-      await error(await challenge(account.token, email), 429, 'RATE_LIMITED');
+      await error(
+        await challenge(account.token, email, failed.verification_id),
+        429,
+        'RATE_LIMITED',
+      );
       await shiftChallenge(failed.id, 61);
       const beforeUncertain = await activity(account.token);
       await delay(15);
       setDeliveryOutcome('uncertain');
       await error(
-        await challenge(account.token, email),
+        await challenge(account.token, email, failed.verification_id),
         503,
         'SERVICE_UNAVAILABLE',
       );
       assert.equal(await activity(account.token), beforeUncertain);
       const status = await summary(account.token);
       assert.equal(status.activeChallenge.deliveryStatus, 'uncertain');
-      await error(await challenge(account.token, email), 429, 'RATE_LIMITED');
+      await error(
+        await challenge(account.token, email, failed.verification_id),
+        429,
+        'RATE_LIMITED',
+      );
       const uncertainCode = deliveredMessages.get(
         status.activeChallenge.challengeId,
       ).code;
@@ -812,6 +1207,46 @@ export async function testUniversityVerificationCases(
   );
 
   await caseTest(
+    'QA-M1-055/056/058 cancelling a renewal preserves the approval, its deadline and scheduled notices',
+    async () => {
+      const owner = await complete('cancel-renewal');
+      const email = studentEmail('cancel-renewal');
+      const first = await issue(owner.token, email);
+      assert.equal(
+        (await confirm(owner.token, first.challengeId, first.code)).status,
+        200,
+      );
+      await windowOpen(first.verificationId);
+      await shiftChallenge(first.challengeId, 61);
+      const prior = await summary(owner.token);
+      const scheduled = await notices(first.verificationId);
+      assert.equal(scheduled.length, 2);
+      const renewal = await issue(owner.token, email);
+      assert.notEqual(renewal.verificationId, first.verificationId);
+      await expectCancelled(await cancel(owner.token, renewal.verificationId));
+      const current = await summary(owner.token);
+      assert.equal(current.effectiveStatus, 'approved');
+      assert.deepEqual(current.activeApproval, prior.activeApproval);
+      assert.equal(current.renewalAvailableAt, prior.renewalAvailableAt);
+      assert.equal(current.pendingRequest, null);
+      assert.equal(current.activeChallenge, null);
+      assert.deepEqual(await notices(first.verificationId), scheduled);
+      assert.deepEqual(await notices(renewal.verificationId), []);
+      assert.equal(
+        (await verificationRow(renewal.verificationId)).status,
+        'cancelled',
+      );
+      assert.ok((await challengeRow(first.challengeId)).consumed_at);
+      assert.ok((await challengeRow(renewal.challengeId)).invalidated_at);
+      assert.equal((await manual(owner.token)).status, 201);
+      assert.deepEqual(
+        (await summary(owner.token)).activeApproval,
+        prior.activeApproval,
+      );
+    },
+  );
+
+  await caseTest(
     'QA-M1-055/056/058 renewal window, elapsed expiry and replacement preserve history',
     async () => {
       const account = await complete('renewal');
@@ -828,6 +1263,7 @@ export async function testUniversityVerificationCases(
       );
       await error(await manual(account.token), 409, 'INVALID_TRANSITION');
       await windowOpen(first.verificationId);
+      await shiftChallenge(first.challengeId, 61);
       const next = await issue(account.token, email);
       assert.notEqual(first.verificationId, next.verificationId);
       const renewing = await summary(account.token);
@@ -944,6 +1380,7 @@ export async function testUniversityVerificationCases(
         200,
       );
       await windowOpen(first.verificationId);
+      await shiftChallenge(first.challengeId, 61);
       const next = await issue(account.token, email);
       // Same university and unrelated edits retain both existing records.
       assert.equal(
@@ -1008,6 +1445,16 @@ export async function testUniversityVerificationCases(
         'cancelled',
       );
       assert.ok((await challengeRow(next.challengeId)).invalidated_at);
+      await error(
+        await cancel(account.token, next.verificationId),
+        409,
+        'INVALID_TRANSITION',
+      );
+      await error(
+        await challenge(account.token, 'changed@mixed.universidad-b.example'),
+        429,
+        'RATE_LIMITED',
+      );
       assert.deepEqual(
         (await notices(first.verificationId)).map((n) => n.status),
         ['cancelled', 'cancelled'],
@@ -1019,6 +1466,11 @@ export async function testUniversityVerificationCases(
       );
       assert.equal((await logout(account.token)).status, 204);
       await error(await manual(account.token), 401, 'SESSION_INVALID');
+      await error(
+        await cancel(account.token, next.verificationId),
+        401,
+        'SESSION_INVALID',
+      );
     },
   );
 

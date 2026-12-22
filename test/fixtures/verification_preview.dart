@@ -28,24 +28,41 @@ const verificationPreviewUser = AuthUser(
 );
 
 class VerificationPreviewApi extends PreviewApi implements VerificationApi {
-  VerificationPreviewApi({VerificationSummary? university, DateTime? now})
-    : university =
-          university ?? const VerificationSummary(status: 'not_started'),
-      serverTime = now ?? DateTime.utc(2026, 12, 18, 15),
-      super(user: verificationPreviewUser);
+  VerificationPreviewApi({
+    VerificationSummary? university,
+    DateTime? now,
+    bool liveClock = false,
+  }) : university =
+           university ?? const VerificationSummary(status: 'not_started'),
+       _serverTime = now ?? DateTime.utc(2026, 12, 18, 15),
+       _elapsed = liveClock ? (Stopwatch()..start()) : null,
+       super(user: verificationPreviewUser);
 
   VerificationSummary university;
-  DateTime serverTime;
+  DateTime _serverTime;
+  final Stopwatch? _elapsed;
+  DateTime get serverTime =>
+      _serverTime.add(_elapsed?.elapsed ?? Duration.zero);
+  set serverTime(DateTime value) {
+    _serverTime = value;
+    _elapsed?.reset();
+  }
+
   ApiException? readFailure;
   ApiException? issueFailure;
   ApiException? confirmFailure;
   ApiException? manualFailure;
+  ApiException? cancelFailure;
   bool issueCommitsBeforeFailure = false;
+  bool cancelCommitsBeforeFailure = false;
   bool manualOnConfirm = false;
   int reads = 0;
   int issues = 0;
   int confirmations = 0;
   int manualRequests = 0;
+  final cancellations = <String>[];
+  final expectedIds = <String?>[];
+  String? lastEmail;
 
   OwnVerifications get summary => OwnVerifications(
     university: university,
@@ -68,37 +85,78 @@ class VerificationPreviewApi extends PreviewApi implements VerificationApi {
   @override
   Future<UniversityChallengeReceipt> issueUniversityCode(
     String token,
-    String institutionalEmail,
-  ) async {
+    String institutionalEmail, {
+    required String? expectedVerificationId,
+  }) async {
     await super.me(token);
     issues++;
+    expectedIds.add(expectedVerificationId);
+    if (expectedVerificationId != university.pending?.id) {
+      throw const ApiException(
+        ApiFailure.http,
+        statusCode: 409,
+        code: 'INVALID_TRANSITION',
+      );
+    }
     if (issueFailure != null && !issueCommitsBeforeFailure) throw issueFailure!;
-    final challengeId =
-        'd0000000-0000-4000-8000-${issues.toString().padLeft(12, '0')}';
+    lastEmail = institutionalEmail;
+    final serial = issues.toString().padLeft(12, '0');
+    final verificationId =
+        expectedVerificationId ?? 'b0000000-0000-4000-8000-$serial';
+    final challengeId = 'd0000000-0000-4000-8000-$serial';
+    final availableAt = serverTime.add(const Duration(seconds: 60));
     university = VerificationSummary(
       status: university.approval != null ? 'approved' : 'pending',
       approval: university.approval,
       renewalAvailableAt: university.renewalAvailableAt,
+      issueAvailableAt: availableAt,
       pending: VerificationPending(
-        id: _verificationId,
+        id: verificationId,
         method: 'institutional_email',
-        requestedAt: serverTime,
+        requestedAt: university.pending?.requestedAt ?? serverTime,
       ),
       challenge: UniversityActiveChallenge(
         id: challengeId,
         expiresAt: serverTime.add(const Duration(minutes: 10)),
-        resendAvailableAt: serverTime.add(const Duration(seconds: 60)),
+        resendAvailableAt: availableAt,
         deliveryStatus: issueCommitsBeforeFailure ? 'uncertain' : 'accepted',
       ),
     );
     if (issueFailure != null) throw issueFailure!;
     return UniversityChallengeReceipt(
-      verificationId: _verificationId,
+      verificationId: verificationId,
       challengeId: challengeId,
       expiresAt: university.challenge!.expiresAt,
       resendAfterSeconds: 60,
       serverTime: serverTime,
     );
+  }
+
+  @override
+  Future<void> cancelUniversityRequest(
+    String token,
+    String verificationId,
+  ) async {
+    await super.me(token);
+    cancellations.add(verificationId);
+    if (cancelFailure != null && !cancelCommitsBeforeFailure) {
+      throw cancelFailure!;
+    }
+    if (university.pending?.id != verificationId ||
+        university.pending?.method != 'institutional_email') {
+      throw const ApiException(
+        ApiFailure.http,
+        statusCode: 409,
+        code: 'INVALID_TRANSITION',
+      );
+    }
+    university = VerificationSummary(
+      status: university.approval == null ? 'not_started' : 'approved',
+      approval: university.approval,
+      renewalAvailableAt: university.renewalAvailableAt,
+      issueAvailableAt: university.issueAvailableAt,
+    );
+    if (cancelFailure != null) throw cancelFailure!;
   }
 
   @override
@@ -137,7 +195,7 @@ class VerificationPreviewApi extends PreviewApi implements VerificationApi {
     university = VerificationSummary(
       status: 'approved',
       approval: VerificationApproval(
-        id: _verificationId,
+        id: university.pending!.id,
         method: 'institutional_email',
         decidedAt: serverTime,
         expiresAt: expiry,
@@ -181,7 +239,7 @@ Widget verificationPreview(
   child: const GoPlanApp(),
 );
 
-void main() {
+Future<void> main() async {
   final now = DateTime.utc(2026, 12, 18, 15);
   const scenario = String.fromEnvironment('GP_VERIFICATION_PREVIEW');
   final expiry = scenario == 'expired'
@@ -201,10 +259,17 @@ void main() {
     'expired' => const VerificationSummary(status: 'expired'),
     _ => const VerificationSummary(status: 'not_started'),
   };
-  runApp(
-    verificationPreview(
-      VerificationPreviewApi(university: seeded, now: now),
-      PreviewStorage(),
-    ),
+  final api = VerificationPreviewApi(
+    university: seeded,
+    now: now,
+    liveClock: true,
   );
+  if (scenario == 'pending') {
+    await api.issueUniversityCode(
+      previewToken,
+      syntheticEmail,
+      expectedVerificationId: null,
+    );
+  }
+  runApp(verificationPreview(api, PreviewStorage()));
 }

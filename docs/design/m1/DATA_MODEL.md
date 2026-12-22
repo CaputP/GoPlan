@@ -1,7 +1,7 @@
 # GoPlan — Documento 04: Modelo de datos de identidad
 
 **Código:** GP-DAT-001 | **Versión:** 0.1 | **Fecha:** 2026-12-06\
-**Estado:** GP-ID-002 aplica el subconjunto inicial de identidad. GP-ID-003 agrega los desafíos OAuth de §4.13. Las demás tablas y políticas conservan el estado de propuesta.\
+**Estado:** GP-ID-002 aplica el subconjunto inicial de identidad. GP-ID-003 agrega los desafíos OAuth, GP-ID-004 la foto privada y GP-ID-005 la verificación universitaria sintética con cancelación. Las tablas y políticas de historias posteriores permanecen propuestas.\
 **Ámbito:** M1 — Identidad y verificación.\
 **Historias:** GP-REQ-001, GP-TECH-001, GP-DB-002 y GP-ID-001 (padre; desglose propuesto en SDD §10).\
 **Fuentes:** GP-SRS-001 v0.1, GP-SDD-001 v0.1 §§3–10, GP-DEC-010–015, ADR-0008 y ratificación expresa de ADR-0010/0011 en Dirección y Arquitectura. Línea base documental conocida: main `e7031ad7c3b8255906d428a87792e287f081536e`.
@@ -160,6 +160,8 @@ La expiración es **estado efectivo calculado**, no una mutación imprescindible
 
 GP-DEC-043 ratifica impedir aprobaciones duplicadas por correo institucional. Se usa clave de comparación canónica privada bajo índice único parcial sobre aprobaciones universitarias. Una coincidencia histórica de otra cuenta requiere resolución autorizada; el servicio serializa la comprobación y preserva el historial. La política de los dominios sintéticos y la futura normalización institucional se describen en ADR-0014. La revisión presencial/remota, evidencia admisible y plazo de retención siguen P.
 
+**Cancelación del titular (GP-DEC-047).** Bajo bloqueo de cuenta, la solicitud universitaria propia de método `institutional_email` pasa de `pending` a `cancelled` con `ended_at` y `reason_code = USER_CANCELLED`. En la misma transacción se invalidan todos sus desafíos sin consumir aún válidos y se registra un único evento de usuario `cancelled` con origen, destino, hora y motivo. El historial conserva los intentos. No se modifica una aprobación previa, su vencimiento ni sus avisos. Repetir esta cancelación no genera otra transición. El estado efectivo se vuelve a calcular con el historial restante.
+
 ### 4.8 verification_events — historial de revisión
 
 | Columna | Tipo | Regla |
@@ -192,6 +194,8 @@ Append-only para rol de ejecución: INSERT/SELECT limitados, sin UPDATE/DELETE o
 | delivery_status | text | NN; dispatching, accepted, uncertain, failed |
 
 Ligado a solicitud y titular; un desafío activo por solicitud (índice parcial sobre consumed_at/invalidated_at nulos, invalidar previo incluso si vencido antes de reemitir). Valores ratificados: 6 dígitos, 10 minutos, máximo 5 intentos, 60 s entre envíos. La BD comprueba vigencia fija, número de intentos y exclusión mutua de consumo/invalidez. Verificar vigencia y titular, incrementar intento fallido y consumir éxito en transacción; persistir el contador aunque el intento sea rechazado. No reiniciar límites de abuso mediante reenvío. HMAC de 32 bytes ligado a identificador del desafío y código; clave fuera de repositorio. El estado de entrega distingue aceptación simulada, incertidumbre y fallo conocido sin exponer credenciales. No retornar código por API ni loguear correo/código/digest.
+
+GP-DEC-048 usa el ID de `verifications` como precondición de escritura. `expectedVerificationId` pertenece al contrato HTTP y no requiere otra columna. Por GP-DEC-049, la última emisión se calcula sobre todos los desafíos universitarios del titular, incluidas solicitudes cerradas y entregas fallidas. Sumar 60 s a la última fecha de creación determina el primer instante posible de nueva emisión. Las cuotas acumuladas por cuenta, correo y origen siguen aplicándose. Invalidar el desafío o completar una entrega tardía no borra la reserva. Se reutiliza `university_v1` sin cambiar migraciones aplicadas ni privilegios.
 
 ### 4.10 user_roles — asignación administrativa
 
@@ -378,6 +382,6 @@ Fuente: `GoPlan_M1_Paquete_Documental_v0.1.zip`, entrada `GoPlan_D04_Modelo_de_D
 
 [SRS vigente](../../requirements/SRS.md) · [SDD](SDD.md) · [D04](DATA_MODEL.md) · [D05](API_CONTRACTS.md) · [D06](TEST_PLAN.md) · [D07](IMPLEMENTATION_BACKLOG.md) · [ADR-0010](../../adr/ADR-0010-migraciones-formales.md) · [ADR-0011](../../adr/ADR-0011-sesiones-opacas.md)
 
-Se conservan versión, fecha, identificadores y estado propuesto del original. Se aclara ausencia de refresh propio como D conforme a D06 §14; en D04 se evita extender la columna de decisión A a ese detalle. La incorporación documental original no ejecutó SQL ni pruebas. GP-DEC-035–039 y ADR-0013 cubren la fotografía de perfil. GP-DEC-040–046 y ADR-0014 actualizan OTP, calendario y avisos. Workspace queda diferido. Los roles y el procedimiento de revisión permanecen pendientes.
+Se conservan versión, fecha, identificadores y estado propuesto del original. Se aclara ausencia de refresh propio como D conforme a D06 §14; en D04 se evita extender la columna de decisión A a ese detalle. La incorporación documental original no ejecutó SQL ni pruebas. GP-DEC-035–039 y ADR-0013 cubren la fotografía de perfil. GP-DEC-040–049 y ADR-0014 actualizan OTP, cancelación, calendario y avisos. Workspace queda diferido. Los roles y el procedimiento de revisión permanecen pendientes.
 
 Se conservan las puertas G0–G4 de D07: integrar documentos no autoriza implementación ni datos reales y no cierra GP-REQ-001, GP-TECH-001 ni M0/M1. Los comentarios sobre futuras entregas reflejan la secuencia de elaboración original; los enlaces anteriores señalan sus documentos complementarios en esta consolidación.

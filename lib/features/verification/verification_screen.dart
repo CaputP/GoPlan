@@ -13,17 +13,29 @@ import '../auth/auth_controller.dart';
 import '../profile/profile_widgets.dart';
 import 'verification_api.dart';
 
-class VerificationScreen extends ConsumerWidget {
+class VerificationScreen extends ConsumerStatefulWidget {
   const VerificationScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<VerificationScreen> createState() => _VerificationScreenState();
+}
+
+class _VerificationScreenState extends ConsumerState<VerificationScreen> {
+  int _sessionCheck = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    // A fast /me can finish before the loading frame. Always fetch a fresh
+    // verification summary after revalidation, even for the same account.
+    ref.listen(authProvider.select((auth) => auth.phase), (_, phase) {
+      if (phase == AuthPhase.checking) _sessionCheck++;
+    });
     final user = ref.watch(authProvider).user;
     if (user == null || !user.profileComplete) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     return _VerificationContent(
-      key: ValueKey(user.id),
+      key: ValueKey((user.id, _sessionCheck)),
       userId: user.id,
       universityName: user.universityName ?? 'Tu universidad',
     );
@@ -45,7 +57,7 @@ class _VerificationContent extends ConsumerStatefulWidget {
       _VerificationContentState();
 }
 
-enum _Operation { issue, confirm, manual }
+enum _Operation { issue, confirm, manual, cancel }
 
 // Keep only the per-operation waits when navigating back to the profile.
 final _cooldownsProvider = NotifierProvider<_Cooldowns, Map<_Operation, int>>(
@@ -57,18 +69,33 @@ class _Cooldowns extends Notifier<Map<_Operation, int>> {
 
   @override
   Map<_Operation, int> build() {
-    ref.watch(authProvider.select((auth) => auth.user?.id));
-    ref.onDispose(() {
-      for (final timer in _timers.values) {
-        timer.cancel();
+    var owner = ref.read(authProvider).user?.id;
+    ref.listen(authProvider, (_, auth) {
+      // Checking /me temporarily hides the user, even on a successful resume.
+      if (auth.phase == AuthPhase.checking ||
+          auth.phase == AuthPhase.restoreUnavailable) {
+        return;
       }
-      _timers.clear();
+      if (auth.phase == AuthPhase.signedOut || auth.user?.id != owner) {
+        owner = auth.user?.id;
+        _clearTimers();
+        state = const {};
+      }
     });
+    ref.onDispose(_clearTimers);
     return const {};
+  }
+
+  void _clearTimers() {
+    for (final timer in _timers.values) {
+      timer.cancel();
+    }
+    _timers.clear();
   }
 
   void limit(_Operation operation, Duration retryAfter) {
     final seconds = retryAfter.inSeconds;
+    if (seconds <= (state[operation] ?? 0)) return;
     _timers[operation]?.cancel();
     state = {...state, operation: seconds};
     _timers[operation] = Timer.periodic(const Duration(seconds: 1), (timer) {
@@ -92,6 +119,7 @@ class _VerificationContentState extends ConsumerState<_VerificationContent> {
   bool _busy = false;
   bool _needsRefresh = true;
   bool _chooseMethod = false;
+  bool _emailRequestEnded = false;
   String? _notice;
   String? _emailError;
   String? _codeError;
@@ -134,17 +162,34 @@ class _VerificationContentState extends ConsumerState<_VerificationContent> {
     if (!mounted) return;
     setState(() {
       final previous = _state?.university;
+      final current = data.university;
       _state = data;
       _receivedAt = _clock.elapsed;
       _needsRefresh = false;
-      if (previous?.challenge?.id != data.university.challenge?.id) {
+      if (previous?.challenge?.id != current.challenge?.id) {
         _code.clear();
       }
       // The same active approval can coexist with an unfinished renewal.
-      if (data.university.pending?.method == 'manual' ||
-          data.university.status == 'approved' &&
-              data.university.approval?.id != previous?.approval?.id &&
-              data.university.pending == null) {
+      final newApproval =
+          current.approval != null &&
+          current.approval?.id != previous?.approval?.id;
+      // Reconcile even after a lost cancellation response. A different
+      // pending request must never inherit the fields of the previous one.
+      if (previous?.pending?.method == 'institutional_email' &&
+          (current.pending?.id != previous?.pending?.id ||
+              current.pending?.method != 'institutional_email')) {
+        _email.clear();
+        _code.clear();
+        _emailError = null;
+        _codeError = null;
+        if (current.pending == null && !newApproval) {
+          _notice = null;
+          _emailRequestEnded = true;
+          _chooseMethod = true;
+        }
+      }
+      if (current.pending != null || newApproval) {
+        _emailRequestEnded = false;
         _chooseMethod = false;
       }
     });
@@ -177,6 +222,7 @@ class _VerificationContentState extends ConsumerState<_VerificationContent> {
     setState(() {
       _busy = true;
       _notice = null;
+      _emailRequestEnded = false;
       _emailError = null;
       _codeError = null;
     });
@@ -241,7 +287,7 @@ class _VerificationContentState extends ConsumerState<_VerificationContent> {
     _ => 'No se pudo confirmar la operación. Consulta el estado antes de reintentar.',
   };
 
-  Future<void> _issue() async {
+  Future<void> _issue(String? expectedVerificationId) async {
     final email = _email.text.trim();
     if (email.length > 254 ||
         !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
@@ -256,8 +302,47 @@ class _VerificationContentState extends ConsumerState<_VerificationContent> {
       return;
     }
     await _mutate(_Operation.issue, (token) async {
-      await _api.issueUniversityCode(token, email);
+      await _api.issueUniversityCode(
+        token,
+        email,
+        expectedVerificationId: expectedVerificationId,
+      );
     });
+  }
+
+  Future<void> _cancel(String verificationId) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: const Text('¿Cancelar solicitud de correo?'),
+        content: const Text(
+          'Todos los códigos de esta solicitud dejarán de funcionar. '
+          'Podrás corregir el correo o solicitar una revisión manual. '
+          'Se mantienen los tiempos de espera.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Volver'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Confirmar cancelación'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    final pending = _state?.university.pending;
+    if (pending?.id != verificationId ||
+        pending?.method != 'institutional_email') {
+      return;
+    }
+    await _mutate(
+      _Operation.cancel,
+      (token) => _api.cancelUniversityRequest(token, verificationId),
+    );
   }
 
   Future<void> _confirm(UniversityActiveChallenge challenge) async {
@@ -454,12 +539,18 @@ class _VerificationContentState extends ConsumerState<_VerificationContent> {
         : university.status;
     final pending = university.pending;
     final challenge = university.challenge;
-    final issueWait = waits[_Operation.issue] ?? 0;
+    final issueWait = max(
+      waits[_Operation.issue] ?? 0,
+      university.issueAvailableAt == null
+          ? 0
+          : _secondsUntil(university.issueAvailableAt!),
+    );
     final resendWait = max(
       issueWait,
       challenge == null ? 0 : _secondsUntil(challenge.resendAvailableAt),
     );
     final manualWait = waits[_Operation.manual] ?? 0;
+    final cancelWait = waits[_Operation.cancel] ?? 0;
     final waitingCode = pending?.method == 'institutional_email';
     final canStart =
         pending == null &&
@@ -561,6 +652,16 @@ class _VerificationContentState extends ConsumerState<_VerificationContent> {
           ],
           if (shouldShowForm) ...[
             const SizedBox(height: 20),
+            if (_emailRequestEnded) ...[
+              Semantics(
+                liveRegion: true,
+                child: const Text(
+                  'Ya no hay una solicitud de correo pendiente. Puedes corregir el correo o solicitar una revisión manual.',
+                  style: TextStyle(color: profileSoftText),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
             if (waitingCode && challenge != null)
               ..._challengeFields(challenge, waits[_Operation.confirm] ?? 0),
             if (waitingCode && challenge == null)
@@ -575,9 +676,11 @@ class _VerificationContentState extends ConsumerState<_VerificationContent> {
               hint: 'usuario@universidad.example',
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Puede ser distinto del correo de tu cuenta Google. Usa el mismo correo para reenviar un código.',
-              style: TextStyle(color: profileMuted, fontSize: 12),
+            Text(
+              waitingCode
+                  ? 'Usa el mismo correo para el reenvío. Si necesitas cambiarlo, cancela la solicitud.'
+                  : 'Puede ser distinto del correo de tu cuenta Google.',
+              style: const TextStyle(color: profileMuted, fontSize: 12),
             ),
             const SizedBox(height: 12),
             ProfilePrimaryButton(
@@ -586,14 +689,25 @@ class _VerificationContentState extends ConsumerState<_VerificationContent> {
                         ? 'Reenviar en $resendWait s'
                         : 'Solicitar un nuevo código')
                   : 'Solicitar código',
-              onPressed: _canAct && resendWait == 0 ? _issue : null,
+              onPressed: _canAct && resendWait == 0
+                  ? () => _issue(pending?.id)
+                  : null,
             ),
-            if (issueWait > 0)
-              _waitMessage(
-                waitingCode
-                    ? 'Alcanzaste el límite de envíos.'
-                    : 'Podrás solicitar un código en $issueWait s.',
+            if (!waitingCode && issueWait > 0)
+              _waitMessage('Podrás solicitar un código en $issueWait s.'),
+            if (waitingCode) ...[
+              if ((waits[_Operation.issue] ?? 0) > 0)
+                _waitMessage('Alcanzaste el límite de envíos.'),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                onPressed: _canAct && cancelWait == 0
+                    ? () => _cancel(pending!.id)
+                    : null,
+                child: const Text('Cancelar solicitud de correo'),
               ),
+              if (cancelWait > 0)
+                _waitMessage('Podrás cancelar en $cancelWait s.'),
+            ],
             if (canStart && !waitingCode) ...[
               const SizedBox(height: 8),
               OutlinedButton(

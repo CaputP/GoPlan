@@ -166,7 +166,7 @@ Dirección acepta para el MVP la estrategia de almacenamiento privado, normaliza
 
 ## Decisiones aprobadas para GP-ID-005
 
-Dirección autoriza la verificación universitaria híbrida con datos sintéticos. Se comprobó la disponibilidad de GP-DEC-040 a GP-DEC-046 en el registro vigente.
+Dirección autoriza la verificación universitaria híbrida con datos sintéticos. Los identificadores GP-DEC-047 a GP-DEC-049 estaban disponibles al registrar la ampliación de GP-ID-005.
 
 | ID | Estado | Decisión |
 | --- | --- | --- |
@@ -177,6 +177,9 @@ Dirección autoriza la verificación universitaria híbrida con datos sintético
 | GP-DEC-044 | Aprobada | La solicitud de revisión manual se admite sin subir documentos. Su decisión administrativa corresponde a GP-ID-006. |
 | GP-DEC-045 | Aprobada | La vigencia universitaria es de seis meses calendario desde la aprobación, en hora de Lima, con ventana anticipada de renovación de 30 días. |
 | GP-DEC-046 | Aprobada | Registrar avisos de vencimiento únicos a 30 y 7 días. Su envío efectivo corresponde a GP-ID-007. |
+| GP-DEC-047 | Aprobada | El titular puede cancelar explícitamente su solicitud de correo pendiente. Tras confirmar su cancelación en el servidor, puede corregir el correo o elegir una revisión manual independiente. |
+| GP-DEC-048 | Aprobada | La emisión exige `expectedVerificationId`. Usar `null` al iniciar y el ID de la solicitud pendiente al reenviar. Rechazar las operaciones desactualizadas antes de emitir. |
+| GP-DEC-049 | Aprobada | Esperar 60 segundos desde la última emisión de la cuenta, incluso al cancelar o cambiar el correo. Conservar todas las cuotas acumuladas por cuenta, correo y origen. |
 
 Dirección ratifica OTP criptográfico de seis dígitos, 10 minutos de vigencia, máximo cinco intentos por desafío, reenvío después de 60 segundos y máximo cinco emisiones por hora por cuenta y correo institucional. El código se persiste exclusivamente mediante HMAC ligado al desafío. Los límites adicionales y el adaptador simulado se detallan en [ADR-0014](adr/ADR-0014-verificacion-universitaria-otp.md); los límites adicionales de operación real y proveedor quedan pendientes. El cambio de universidad reevalúa la verificación vinculada y los avisos en la misma transacción de perfil conforme a GP-DEC-036. La política de cambios de identidad y edad para evidencia manual se coordina en GP-ID-006. El acceso social conserva su denegación.
 
