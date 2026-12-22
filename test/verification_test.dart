@@ -223,6 +223,75 @@ void main() {
     },
   );
 
+  test(
+    'preview rejects a different mailbox on resend until cancellation',
+    () async {
+      final api = VerificationPreviewApi();
+      final first = await startEmail(api);
+      api.serverTime = api.serverTime.add(const Duration(seconds: 60));
+      final original = api.university;
+      const corrected = 'corregido@students.universidad-a.example';
+      for (final email in [
+        corrected,
+        'alex+otra@students.universidad-a.example',
+        'a.lex@students.universidad-a.example',
+      ]) {
+        await expectLater(
+          api.issueUniversityCode(
+            previewToken,
+            email,
+            expectedVerificationId: first.verificationId,
+          ),
+          throwsA(
+            isA<ApiException>()
+                .having((error) => error.statusCode, 'status', 409)
+                .having((error) => error.code, 'code', 'VERIFICATION_PENDING'),
+          ),
+        );
+        expect(api.university, same(original));
+        expect(api.lastEmail, syntheticEmail);
+      }
+
+      final resend = await api.issueUniversityCode(
+        previewToken,
+        syntheticEmail.toUpperCase(),
+        expectedVerificationId: first.verificationId,
+      );
+      expect(resend.verificationId, first.verificationId);
+      expect(resend.challengeId, isNot(first.challengeId));
+      await api.cancelUniversityRequest(previewToken, first.verificationId);
+      api.serverTime = api.serverTime.add(const Duration(seconds: 60));
+      final next = await api.issueUniversityCode(
+        previewToken,
+        corrected,
+        expectedVerificationId: null,
+      );
+      expect(next.verificationId, isNot(first.verificationId));
+      expect(api.lastEmail, corrected);
+    },
+  );
+
+  testWidgets('a rejected address change keeps the original OTP usable', (
+    tester,
+  ) async {
+    final api = VerificationPreviewApi();
+    final first = await startEmail(api);
+    api.serverTime = api.serverTime.add(const Duration(seconds: 61));
+    await openVerifications(tester, api);
+    await enter(
+      tester,
+      'Correo institucional',
+      'corregido@students.universidad-a.example',
+    );
+    await press(tester, 'Solicitar un nuevo código');
+    expect(find.text('Ya hay una solicitud en curso.'), findsOneWidget);
+    expect(api.university.challenge!.id, first.challengeId);
+    expect(find.text('Cancelar solicitud de correo'), findsOneWidget);
+    await enter(tester, 'Código de seis dígitos', testOnlyOtp);
+    await press(tester, 'Confirmar código');
+    expect(find.text('Aprobada'), findsOneWidget);
+  });
+
   testWidgets('limited resend still allows confirming the current OTP', (
     tester,
   ) async {

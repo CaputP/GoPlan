@@ -2,6 +2,22 @@
 
 Validaciones locales del 20 y 21 de diciembre de 2026 en Lima. Rama `feature/GP-ID-005-university-verification`, desde `24db5c4403b9744c95a8dbbf52e690e85a00e784`. [Cierre de GP-ID-004 y CI del PR #15](../../PROJECT_STATUS.md#integración-del-pr-15) · [Decisiones](../../DECISIONS.md#decisiones-aprobadas-para-gp-id-005) · [ADR-0014](../../adr/ADR-0014-verificacion-universitaria-otp.md).
 
+## Preparación de la prueba física y corrección del reenvío
+
+El 21/12/2026 se reprodujo en el [adaptador sintético](../../../test/fixtures/verification_preview.dart) de `84a0ece` un reenvío incorrecto. La primera ejecución de la prueba recibió un desafío cuando esperaba 409 `VERIFICATION_PENDING`. Se corrigió la comprobación del método y de la dirección de la solicitud pendiente antes de modificar el estado. Se mantiene el rechazo de identificadores desactualizados.
+
+Las [dos regresiones nuevas](../../../test/verification_test.dart) comprueban el rechazo de otra dirección, puntos y sufijos `+`, la aceptación de cambios solo de mayúsculas y el uso de una dirección corregida tras cancelar. La interfaz muestra «Ya hay una solicitud en curso.» y permite confirmar el desafío anterior. Todos los correos son sintéticos. El cambio se limita al entorno de pruebas y a esta documentación.
+
+| Comando local | Resultado |
+| --- | --- |
+| `dart format --output=none --set-exit-if-changed lib test` | 28 archivos sin cambios |
+| `flutter analyze --no-pub` | Sin incidencias |
+| `flutter test --no-pub test/verification_test.dart --reporter expanded` | 25/25 |
+| `flutter test --no-pub --reporter expanded` | 79/79, incluidas las 25 de verificación |
+| `flutter build apk --debug --no-pub --target=test/fixtures/verification_preview.dart --dart-define=GP_VERIFICATION_PREVIEW=pending` | Compilación correcta, 94,9 s de Gradle, 240 386 186 bytes. AAPT confirmó `pe.goplan.app`, variante debug y arquitecturas ARM de 32 y 64 bits y x86_64. Persisten avisos de acceso nativo Java y del lector XML del SDK. |
+
+**Validación física pendiente.** Windows detectó una interfaz ADB operativa. La única conexión figura como `unauthorized` incluso después de reconectar ADB. No fue posible comprobar si GoPlan ya estaba instalado. No se instaló, sustituyó ni desinstaló ningún APK, no se borraron datos y no se tomaron capturas del teléfono. Las capturas inferiores corresponden al emulador del incremento anterior. [Procedimiento de validación física](ANDROID_QA.md).
+
 ## Cancelación y regreso a GoPlan
 
 Incremento posterior a `00fbd64` del 21 de diciembre de 2026. [GP-DEC-047–049](../../DECISIONS.md#decisiones-aprobadas-para-gp-id-005) aprueban la cancelación propia, la precondición de reenvío y el intervalo por cuenta. Se mantienen los límites anteriores, la revisión manual separada y las restricciones de producción. La [validación física con datos sintéticos](ANDROID_QA.md) queda pendiente.

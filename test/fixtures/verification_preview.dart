@@ -91,11 +91,22 @@ class VerificationPreviewApi extends PreviewApi implements VerificationApi {
     await super.me(token);
     issues++;
     expectedIds.add(expectedVerificationId);
-    if (expectedVerificationId != university.pending?.id) {
+    final pending = university.pending;
+    if (expectedVerificationId != pending?.id) {
       throw const ApiException(
         ApiFailure.http,
         statusCode: 409,
         code: 'INVALID_TRANSITION',
+      );
+    }
+    // Synthetic mailboxes ignore case, but dots and plus tags are significant.
+    if (pending != null &&
+        (pending.method != 'institutional_email' ||
+            lastEmail?.toLowerCase() != institutionalEmail.toLowerCase())) {
+      throw const ApiException(
+        ApiFailure.http,
+        statusCode: 409,
+        code: 'VERIFICATION_PENDING',
       );
     }
     if (issueFailure != null && !issueCommitsBeforeFailure) throw issueFailure!;
